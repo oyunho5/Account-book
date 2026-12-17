@@ -105,6 +105,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div id="app" hidden>
 <header>
   <h1>내 가계부</h1>
+  <button class="sm" id="reload" aria-label="새로고침 (최신 버전 불러오기)">↻ 새로고침</button>
   <div class="per" id="pernav">
     <button class="sm" id="prev" aria-label="이전 달">◀</button>
     <span id="plabel">이번 달</span>
@@ -668,6 +669,7 @@ document.addEventListener('click',e=>{
 /* ---------- auto update ---------- */
 const APP_VER='202612171353';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
+$('#reload').onclick=async()=>{$('#reload').disabled=true;let v=Date.now();try{const r=await fetch('version.json?t='+v,{cache:'no-store'});const j=await r.json();if(j.v)v=j.v+'-'+v}catch(e){}location.replace(location.pathname+'?v='+v+location.hash)};
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 
 /* ---------- start ---------- */
