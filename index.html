@@ -439,7 +439,7 @@ function settings(){
   <section class="card"><h2>되돌리기·초기화</h2>
     ${lastBatch()?`<p>마지막으로 가져온 내역 <b>${lastBatch().n}건</b> (${esc(lastBatch().when)})</p><button id="undoimp">마지막 가져오기 취소</button>`:'<p class="note">가져온 내역이 있으면 여기서 한 번에 취소할 수 있어요.</p>'}
     <h2 style="margin-top:18px">기존 기록에서 내 통장 이체 찾기</h2><p class="note">이미 넣은 기록 중 내용에 아래 단어가 있는 지출·수입을 '내 통장 이체'로 바꿔요. 지우지는 않아요.</p>
-    <div class="row"><input id="selfw2" autocomplete="off" placeholder="예: 내 이름" value="${esc(S.cfg.selfWords||'')}" aria-label="이체 감지 단어"><button id="selfgo" style="flex:none">찾아서 바꾸기</button></div>
+    <div class="row"><input id="selfw2" autocomplete="off" placeholder="예: 홍길동, 오픈뱅킹, 홍길동의 **은행 계좌" value="${esc(S.cfg.selfWords||'')}" aria-label="이체 감지 단어"><button id="selfgo" style="flex:none">찾아서 바꾸기</button></div>
     <label for="rsmode" style="margin-top:18px">초기화할 범위</label>
     <select id="rsmode"><option value="month">이번 달 기록만 지우기</option><option value="imported">가져온 기록 전부 지우기</option><option value="tx">모든 기록 지우기 (설정은 그대로)</option><option value="all">전부 처음 상태로 (기록 + 계좌·카테고리·예산 설정)</option></select>
     <button id="rsgo" class="danger" style="margin-top:10px;width:100%">초기화</button>
@@ -586,8 +586,8 @@ function renderImp(){
   const dup=t=>S.tx.some(o=>o.date===t.date&&o.amt===t.amt&&o.type===t.type&&(o.memo||'')===t.memo);
   const fresh=list.filter(t=>!dup(t));
   w.innerHTML=`<div class="row">${opt('date','날짜 열')}${opt('memo','내용 열')}</div><div class="row">${opt('out','출금(지출) 열')}${opt('in','입금(수입) 열')}</div><div class="row">${opt('amt','금액 열 (하나로 된 경우)')}<div><label for="impacc">어느 계좌의 내역인가요</label><select id="impacc">${S.cfg.accounts.map(a=>`<option value="${esc(a.id)}"${IMP.acc===a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select></div></div>
-  <label for="impself">내 통장끼리 이체를 알아보는 단어 (쉼표로 구분)</label><input id="impself" autocomplete="off" placeholder="예: 내 이름, 오픈뱅킹, 내계좌" value="${esc(S.cfg.selfWords||'')}">
-  <p class="note">내용에 이 단어가 있으면 '내 통장 이체'로 표시해서 지출·수입에서 빼요. 보통 내 이름을 넣으면 돼요. 이 단어는 내 설정에만 저장돼요.</p>
+  <label for="impself">내 통장끼리 이체를 알아보는 단어 (쉼표로 구분)</label><input id="impself" autocomplete="off" placeholder="예: 홍길동, 오픈뱅킹, 홍길동의 **은행 계좌" value="${esc(S.cfg.selfWords||'')}">
+  <p class="note">내용에 이 단어가 있으면 '내 통장 이체'로 표시해서 지출·수입에서 빼요. '내 이름'이라는 글자가 아니라 실제 이름(예: 홍길동)을 넣어야 해요. 이 단어는 내 설정에만 저장돼요.</p>
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="impnomemo" style="width:20px;min-height:20px"${IMP.noMemo?' checked':''}>내용(메모)도 저장하지 않기 (송금 받는 사람 이름 등이 들어 있을 때)</label>
   <p class="note">내용 속 6자리 이상 숫자(계좌·카드번호 등)는 자동으로 지워요. 카테고리는 가맹점 이름으로 추측하고, 나중에 내역에서 고칠 수 있어요. 내 통장끼리 옮긴 돈은 가져온 뒤 이체로 바꿔 주세요.</p>
   <p><b>${list.length}건</b> 읽음 · 이미 있는 ${list.length-fresh.length}건 제외 · <b>${fresh.length}건</b> 추가 예정${fresh.filter(t=>t.self).length?` · 그중 내 통장 이체 <b>${fresh.filter(t=>t.self).length}건</b>`:''}</p>
@@ -667,7 +667,7 @@ document.addEventListener('click',e=>{
 },true);
 
 /* ---------- auto update ---------- */
-const APP_VER='202612171353';
+const APP_VER='202612171357';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#reload').onclick=async()=>{$('#reload').disabled=true;let v=Date.now();try{const r=await fetch('version.json?t='+v,{cache:'no-store'});const j=await r.json();if(j.v)v=j.v+'-'+v}catch(e){}location.replace(location.pathname+'?v='+v+location.hash)};
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
