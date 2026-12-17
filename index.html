@@ -142,6 +142,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label for="fdate">날짜</label><input id="fdate" type="date"></div>
       <div><label for="fmemo">메모</label><input id="fmemo" autocomplete="off" placeholder="예: 편의점"></div>
     </div>
+    <label id="fselfw" style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="fself" style="width:22px;min-height:22px">내 통장끼리 옮긴 돈 (지출·수입에서 빼기)</label>
     <div id="foutw" class="row">
       <div><label for="fneed">필요한 지출이었나</label><select id="fneed"><option value="1">필수</option><option value="0">불필요 (줄일 수 있음)</option></select></div>
       <div><label for="ffix">고정 지출</label><select id="ffix"><option value="">자동 판단</option><option value="1">고정 지출</option><option value="0">고정 아님</option></select></div>
@@ -236,13 +237,13 @@ function autoFixed(t){
   return S.tx.some(o=>o!==t&&o.id!==t.id&&o.type==='out'&&o.cat===t.cat&&o.amt===t.amt&&(o.memo||'')===(t.memo||'')&&(()=>{const g=Math.abs(pd(o.date)-d)/864e5;return g>=20&&g<=40})())
 }
 function fixedOf(t){
-  if(t.type!=='out')return null;
+  if(t.type!=='out'||t.self)return null;
   if(t.fixed===true||t.fixed===false)return t.fixed?'수동':null;
   const c=cat(t.cat);if(c&&c.fixed)return '카테고리';
   return autoFixed(t)?'자동':null;
 }
-const spentIn=(p,catId)=>S.tx.filter(t=>t.type==='out'&&inP(t,p)&&(!catId||t.cat===catId)).reduce((a,t)=>a+t.amt,0);
-const incomeIn=p=>S.tx.filter(t=>t.type==='in'&&inP(t,p)).reduce((a,t)=>a+t.amt,0);
+const spentIn=(p,catId)=>S.tx.filter(t=>t.type==='out'&&!t.self&&inP(t,p)&&(!catId||t.cat===catId)).reduce((a,t)=>a+t.amt,0);
+const incomeIn=p=>S.tx.filter(t=>t.type==='in'&&!t.self&&inP(t,p)).reduce((a,t)=>a+t.amt,0);
 function balances(before){
   const b={};S.cfg.accounts.forEach(a=>b[a.id]=+a.init||0);
   for(const t of S.tx){
@@ -297,17 +298,17 @@ function render(){
   if(t==='settings'&&IMP.rows)renderImp();
 }
 function txRow(t){
-  const sign=t.type==='out'?'-':t.type==='in'?'+':'';
-  const title=t.type==='move'?`${esc(accName(t.acc))} → ${esc(accName(t.to))}`:esc(catName(t.cat));
+  const sign=t.type==='out'?'-':t.type==='in'?'+':'';const sf=t.self&&t.type!=='move';
+  const title=t.type==='move'?`${esc(accName(t.acc))} → ${esc(accName(t.to))}`:sf?(t.type==='out'?'내 통장으로 보냄':'내 통장에서 받음'):esc(catName(t.cat));
   const fx=fixedOf(t);
-  const tags=(t.type==='move'?'<span class="tag">이체</span>':'')+(t.type==='out'&&t.need===false?'<span class="tag w">불필요</span>':'')+(fx?`<span class="tag">고정${fx==='자동'?' · 자동':''}</span>`:'');
-  return `<div class="tx" data-id="${esc(t.id)}" tabindex="0" role="button"><div class="m">${title}${tags}<small>${esc(t.memo||'')}${t.memo?' · ':''}${t.type==='move'?'':esc(accName(t.acc))}</small></div><div class="a ${t.type==='move'?'mv':t.type}">${sign}${won(t.amt)}</div></div>`;
+  const tags=(t.type==='move'||sf?'<span class="tag">내 통장 이체</span>':'')+(t.type==='out'&&!sf&&t.need===false?'<span class="tag w">불필요</span>':'')+(fx?`<span class="tag">고정${fx==='자동'?' · 자동':''}</span>`:'');
+  return `<div class="tx" data-id="${esc(t.id)}" tabindex="0" role="button"><div class="m">${title}${tags}<small>${esc(t.memo||'')}${t.memo?' · ':''}${t.type==='move'?'':esc(accName(t.acc))}</small></div><div class="a ${t.type==='move'||sf?'mv':t.type}">${sign}${won(t.amt)}</div></div>`;
 }
 const sortTx=a=>a.slice().sort((x,y)=>y.date.localeCompare(x.date)||(y.ts||0)-(x.ts||0));
 
 function home(){
   const p=monthP(0),sp=spentIn(p),inc=incomeIn(p);
-  const waste=S.tx.filter(t=>t.type==='out'&&t.need===false&&inP(t,p)).reduce((a,t)=>a+t.amt,0);
+  const waste=S.tx.filter(t=>t.type==='out'&&!t.self&&t.need===false&&inP(t,p)).reduce((a,t)=>a+t.amt,0);
   const nw=netWorth(),avg=avgSpend();
   const run=avg>0?(nw/avg):null;
   const rows=budgetRows().filter(r=>r.lv).sort((a,b)=>b.pct-a.pct);
@@ -321,7 +322,7 @@ function home(){
     <div class="stats">
       <div><span>불필요 지출</span><b>${man(waste)}</b></div>
       <div><span>순자산</span><b>${man(nw)}</b></div>
-      <div><span>지금 돈으로</span><b>${run===null?'기록 필요':run>=120?'10년 이상':'약 '+(Math.round(run*10)/10)+'개월'}</b></div>
+      <div><span>지금 돈으로</span><b>${run===null?'기록 필요':nw<=0?'잔액 입력 필요':run>=120?'10년 이상':'약 '+(Math.round(run*10)/10)+'개월'}</b></div>
     </div>
   </section>
   ${alerts?`<section>${alerts}</section>`:''}
@@ -385,10 +386,10 @@ function donutSvg(parts){
 }
 function stats(){
   const p=monthP(S.off);
-  const by={};S.tx.filter(t=>t.type==='out'&&inP(t,p)).forEach(t=>by[t.cat]=(by[t.cat]||0)+t.amt);
+  const by={};S.tx.filter(t=>t.type==='out'&&!t.self&&inP(t,p)).forEach(t=>by[t.cat]=(by[t.cat]||0)+t.amt);
   const parts=Object.entries(by).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v);
   const tot=parts.reduce((a,x)=>a+x.v,0);
-  const need=S.tx.filter(t=>t.type==='out'&&inP(t,p)&&t.need!==false).reduce((a,t)=>a+t.amt,0);
+  const need=S.tx.filter(t=>t.type==='out'&&!t.self&&inP(t,p)&&t.need!==false).reduce((a,t)=>a+t.amt,0);
   const fixed=S.tx.filter(t=>inP(t,p)&&fixedOf(t));
   const ms=[];for(let k=5;k>=0;k--){const q=monthP(S.off-k);ms.push({l:(q.s.getMonth()+1)+'월',v:spentIn(q)})}
   const mx=Math.max(1,...ms.map(x=>x.v));
@@ -435,7 +436,9 @@ function settings(){
   </section>
   <section class="card"><h2>되돌리기·초기화</h2>
     ${lastBatch()?`<p>마지막으로 가져온 내역 <b>${lastBatch().n}건</b> (${esc(lastBatch().when)})</p><button id="undoimp">마지막 가져오기 취소</button>`:'<p class="note">가져온 내역이 있으면 여기서 한 번에 취소할 수 있어요.</p>'}
-    <label for="rsmode">초기화할 범위</label>
+    <h2 style="margin-top:18px">기존 기록에서 내 통장 이체 찾기</h2><p class="note">이미 넣은 기록 중 내용에 아래 단어가 있는 지출·수입을 '내 통장 이체'로 바꿔요. 지우지는 않아요.</p>
+    <div class="row"><input id="selfw2" autocomplete="off" placeholder="예: 내 이름" value="${esc(S.cfg.selfWords||'')}" aria-label="이체 감지 단어"><button id="selfgo" style="flex:none">찾아서 바꾸기</button></div>
+    <label for="rsmode" style="margin-top:18px">초기화할 범위</label>
     <select id="rsmode"><option value="month">이번 달 기록만 지우기</option><option value="imported">가져온 기록 전부 지우기</option><option value="tx">모든 기록 지우기 (설정은 그대로)</option><option value="all">전부 처음 상태로 (기록 + 계좌·카테고리·예산 설정)</option></select>
     <button id="rsgo" class="danger" style="margin-top:10px;width:100%">초기화</button>
     <p class="note">지운 기록은 되돌릴 수 없어요. 걱정되면 먼저 아래 백업 복사를 해 두세요.</p>
@@ -492,7 +495,7 @@ function fillDlg(){
   const cats=S.cfg.cats.filter(c=>c.kind===(D.t==='in'?'in':'out'));
   if(!cats.some(c=>c.id===D.cat))D.cat=cats[0]&&cats[0].id;
   $('#fcats').innerHTML=cats.map(c=>`<button type="button" data-c="${esc(c.id)}" aria-pressed="${c.id===D.cat}">${esc(c.name)}</button>`).join('');
-  $('#fcatw').hidden=D.t==='move';$('#ftow').hidden=D.t!=='move';$('#foutw').hidden=D.t!=='out';
+  $('#fcatw').hidden=D.t==='move';$('#ftow').hidden=D.t!=='move';$('#fselfw').hidden=D.t==='move';$('#foutw').hidden=D.t!=='out'||$('#fself').checked;$('#fcatw').hidden=D.t==='move'||$('#fself').checked;
   $('#facclab').textContent=D.t==='move'?'보내는 계좌':D.t==='in'?'들어온 계좌':'나간 계좌';
 }
 function openDlg(t){
@@ -507,6 +510,7 @@ function openDlg(t){
   $('#ffix').value=t&&t.fixed!=null?(t.fixed?'1':'0'):'';
   fillDlg();
   const c=cat(D.cat);$('#fneed').value=t&&t.type==='out'?(t.need===false?'0':'1'):(c&&c.need===false?'0':'1');
+  $('#fself').checked=!!(t&&t.self);fillDlg();
   $('#fdel').hidden=!t;
   $('#dlg').showModal();if(!t)$('#famt').focus();
 }
@@ -514,6 +518,7 @@ $('#fab').onclick=()=>openDlg();
 $('#tseg').onclick=e=>{const b=e.target.closest('button');if(b){D.t=b.dataset.t;fillDlg()}};
 $('#fcats').onclick=e=>{const b=e.target.closest('button');if(!b)return;D.cat=b.dataset.c;fillDlg();if(!D.edit){const c=cat(D.cat);$('#fneed').value=c&&c.need===false?'0':'1'}};
 $('#famt').oninput=e=>fmtInput(e.target);
+$('#fself').onchange=()=>fillDlg();
 $('#fcancel').onclick=()=>$('#dlg').close();
 $('#fdel').onclick=()=>{const id=D.edit.id;$('#dlg').close();delTx(id)};
 $('#form').onsubmit=e=>{
@@ -523,6 +528,7 @@ $('#form').onsubmit=e=>{
   const t={id:D.edit?D.edit.id:uid(),type:D.t,amt,date:$('#fdate').value||ds(new Date()),memo:$('#fmemo').value.trim(),acc:$('#facc').value,ts:D.edit?D.edit.ts||Date.now():Date.now()};
   if(D.edit&&D.edit.imp)t.imp=D.edit.imp;
   if(D.t==='move')t.to=$('#fto').value;else t.cat=D.cat;
+  if(D.t!=='move'&&$('#fself').checked)t.self=true;
   if(D.t==='out'){t.need=$('#fneed').value==='1';const f=$('#ffix').value;if(f)t.fixed=f==='1'}
   $('#dlg').close();putTx(t);
   if(D.t==='out'){const r=budgetRows().find(r=>r.id===t.cat);if(r&&r.lv)toast(`${catName(r.id)} 예산 ${r.lv==='over'?'초과!':Math.floor(r.pct)+'% 사용'}`)}
@@ -556,6 +562,8 @@ function findHeader(rows){
   return -1;
 }
 function autoMap(hdr){const f=re=>hdr.findIndex(c=>re.test(String(c||'').trim()));const o=f(H.out),i=f(H.in);const m1=f(/가맹점|이용처|사용처|기재내용|^내용$|거래처|받는분|보낸분|merchant|description/i);return {date:f(H.date),memo:m1>=0?m1:f(H.memo),out:o,in:i,amt:(o<0&&i<0)?f(H.amt):-1}}
+const selfWords=()=>String(S.cfg.selfWords||'').split(',').map(w=>w.trim()).filter(Boolean);
+const isSelf=m=>{const ws=selfWords();return ws.length>0&&ws.some(w=>String(m||'').includes(w))};
 function impRows(){
   const {rows,hdr,map}=IMP;const out=[];
   for(const r of rows){
@@ -564,8 +572,8 @@ function impRows(){
     if(map.amt>=0){const v=toNum(r[map.amt]);if(!v)continue;type=v<0?'out':(IMP.signIn?'in':'out');amt=Math.abs(v)}
     else{const o=map.out>=0?Math.abs(toNum(r[map.out])):0,i=map.in>=0?Math.abs(toNum(r[map.in])):0;if(o){amt=o;type='out'}else if(i){amt=i;type='in'}else continue}
     amt=Math.round(amt);if(!amt)continue;
-    const memo=IMP.noMemo?'':scrub(map.memo>=0?r[map.memo]:'');
-    out.push({type,amt,date:d,memo});
+    const raw=String(map.memo>=0?r[map.memo]:'');const memo=IMP.noMemo?'':scrub(raw);
+    out.push({type,amt,date:d,memo,self:isSelf(raw)});
   }
   return out;
 }
@@ -576,10 +584,12 @@ function renderImp(){
   const dup=t=>S.tx.some(o=>o.date===t.date&&o.amt===t.amt&&o.type===t.type&&(o.memo||'')===t.memo);
   const fresh=list.filter(t=>!dup(t));
   w.innerHTML=`<div class="row">${opt('date','날짜 열')}${opt('memo','내용 열')}</div><div class="row">${opt('out','출금(지출) 열')}${opt('in','입금(수입) 열')}</div><div class="row">${opt('amt','금액 열 (하나로 된 경우)')}<div><label for="impacc">어느 계좌의 내역인가요</label><select id="impacc">${S.cfg.accounts.map(a=>`<option value="${esc(a.id)}"${IMP.acc===a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select></div></div>
+  <label for="impself">내 통장끼리 이체를 알아보는 단어 (쉼표로 구분)</label><input id="impself" autocomplete="off" placeholder="예: 내 이름, 오픈뱅킹, 내계좌" value="${esc(S.cfg.selfWords||'')}">
+  <p class="note">내용에 이 단어가 있으면 '내 통장 이체'로 표시해서 지출·수입에서 빼요. 보통 내 이름을 넣으면 돼요. 이 단어는 내 설정에만 저장돼요.</p>
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="impnomemo" style="width:20px;min-height:20px"${IMP.noMemo?' checked':''}>내용(메모)도 저장하지 않기 (송금 받는 사람 이름 등이 들어 있을 때)</label>
   <p class="note">내용 속 6자리 이상 숫자(계좌·카드번호 등)는 자동으로 지워요. 카테고리는 가맹점 이름으로 추측하고, 나중에 내역에서 고칠 수 있어요. 내 통장끼리 옮긴 돈은 가져온 뒤 이체로 바꿔 주세요.</p>
-  <p><b>${list.length}건</b> 읽음 · 이미 있는 ${list.length-fresh.length}건 제외 · <b>${fresh.length}건</b> 추가 예정</p>
-  ${fresh.slice(0,5).map(t=>`<div class="tx" style="cursor:default"><div class="m">${esc(t.type==='in'?'수입':catName(guessCat(t.memo)))}<small>${esc(t.date)} · ${esc(t.memo)}</small></div><div class="a ${t.type}">${t.type==='in'?'+':'-'}${won(t.amt)}</div></div>`).join('')}
+  <p><b>${list.length}건</b> 읽음 · 이미 있는 ${list.length-fresh.length}건 제외 · <b>${fresh.length}건</b> 추가 예정${fresh.filter(t=>t.self).length?` · 그중 내 통장 이체 <b>${fresh.filter(t=>t.self).length}건</b>`:''}</p>
+  ${fresh.slice(0,5).map(t=>`<div class="tx" style="cursor:default"><div class="m">${esc(t.self?'내 통장 이체':t.type==='in'?'수입':catName(guessCat(t.memo)))}<small>${esc(t.date)} · ${esc(t.memo)}</small></div><div class="a ${t.type}">${t.type==='in'?'+':'-'}${won(t.amt)}</div></div>`).join('')}
   <div class="row" style="margin-top:10px"><button id="impcancel">취소</button><button class="pri" id="impgo"${fresh.length?'':' disabled'}>${fresh.length}건 가져오기</button></div>`;
 }
 document.addEventListener('change',async e=>{
@@ -597,6 +607,7 @@ document.addEventListener('change',async e=>{
   }
   if(el.dataset.map){IMP.map[el.dataset.map]=+el.value;renderImp();return}
   if(el.id==='impacc'){IMP.acc=el.value;return}
+  if(el.id==='impself'){S.cfg.selfWords=el.value.trim();saveCfg();renderImp();return}
   if(el.id==='impnomemo'){IMP.noMemo=el.checked;renderImp();return}
 },true);
 document.addEventListener('click',async e=>{
@@ -609,7 +620,7 @@ document.addEventListener('click',async e=>{
   IMP.rows=null;$('#impw').innerHTML=`<p>${list.length}건 저장 중…</p>`;
   let n=0;const batch=Date.now();
   for(const t of list){
-    const r={id:uid(),type:t.type,amt:t.amt,date:t.date,memo:t.memo,acc,ts:Date.now(),imp:batch};
+    const r={id:uid(),type:t.type,amt:t.amt,date:t.date,memo:t.memo,acc,ts:Date.now(),imp:batch};if(t.self)r.self=true;
     if(t.type==='out'){r.cat=guessCat(t.memo);const c=cat(r.cat);r.need=!(c&&c.need===false)}else{const sal=/급여|월급/.test(t.memo)&&S.cfg.cats.find(c=>c.kind==='in'&&c.name==='월급');r.cat=sal?sal.id:inCat}
     S.tx.push(r);const {id,...body}=r;
     try{if(S.mode==='local')saveLocal();else await txCol.doc(id).set(body);n++}catch(err){toast('일부 저장 실패: '+n+'건까지 저장됨');break}
@@ -636,6 +647,11 @@ document.addEventListener('click',e=>{
   const id=e.target.id;
   if(id==='undoimp'){e.stopPropagation();const lb=lastBatch();if(!lb)return;const ids=S.tx.filter(t=>t.imp===lb.b).map(t=>t.id);
     askDelete(`마지막으로 가져온 내역 ${ids.length}건(${lb.when})을 지워요.`,()=>bulkDelete(ids,'가져온 기록'));return}
+  if(id==='selfgo'){e.stopPropagation();S.cfg.selfWords=$('#selfw2').value.trim();saveCfg();
+    const hit=S.tx.filter(t=>t.type!=='move'&&!t.self&&isSelf(t.memo));
+    if(!selfWords().length){toast('단어를 넣어 주세요');return}
+    if(!hit.length){toast('해당하는 기록이 없어요. 내용(메모)을 저장하지 않은 기록은 찾을 수 없어요.');return}
+    (async()=>{for(const t of hit){const n=Object.assign({},t,{self:true});await putTx(n)}toast(hit.length+'건을 내 통장 이체로 바꿨어요')})();return}
   if(id!=='rsgo')return;
   e.stopPropagation();
   const mode=$('#rsmode').value,p=monthP(0);
