@@ -497,7 +497,7 @@ addEventListener('hashchange',()=>{S.off=0;render();scrollTo(0,0)});
 
 /* ---------- dialog ---------- */
 const D={t:'out',cat:null,edit:null};
-const sameAs=t=>t.memo&&t.type!=='move'?S.tx.filter(o=>o.id!==t.id&&o.type!=='move'&&o.type===t.type&&(o.memo||'')===t.memo):[];
+const sameAs=t=>t.memo&&t.type!=='move'?S.tx.filter(o=>o.id!==t.id&&o.type!=='move'&&o.type===t.type&&o.amt===t.amt&&(o.memo||'')===t.memo):[];
 function fillDlg(){
   document.querySelectorAll('#tseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===D.t));
   const cats=S.cfg.cats.filter(c=>c.kind===(D.t==='in'?'in':'out'));
@@ -519,7 +519,7 @@ function openDlg(t){
   fillDlg();
   const c=cat(D.cat);$('#fneed').value=t&&t.type==='out'?(t.need===false?'0':'1'):(c&&c.need===false?'0':'1');
   $('#fself').checked=!!(t&&t.self);fillDlg();
-  const sm=t?sameAs(t):[];$('#fsamew').hidden=!sm.length;$('#fsame').checked=true;$('#fsamet').textContent=`내용이 '${t&&t.memo||''}'인 다른 기록 ${sm.length}건도 똑같이 바꾸기 (카테고리·필수/불필요·고정·이체 표시)`;
+  const sm=t?sameAs(t):[];$('#fsamew').hidden=!sm.length;$('#fsame').checked=true;$('#fsamet').textContent=`내용 '${t&&t.memo||''}', 금액 ${t?won(t.amt):''}이 같은 다른 날짜 기록 ${sm.length}건도 똑같이 바꾸기 (카테고리·필수/불필요·고정·이체 표시)`;
   $('#fdel').hidden=!t;
   $('#dlg').showModal();if(!t)$('#famt').focus();
 }
