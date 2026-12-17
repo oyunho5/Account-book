@@ -150,6 +150,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label for="fneed">필요한 지출이었나</label><select id="fneed"><option value="1">필수</option><option value="0">불필요 (줄일 수 있음)</option></select></div>
       <div><label for="ffix">고정 지출</label><select id="ffix"><option value="">자동 판단</option><option value="1">고정 지출</option><option value="0">고정 아님</option></select></div>
     </div>
+    <label id="fsamew" hidden style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:12px;background:var(--soft);padding:10px;border-radius:10px"><input type="checkbox" id="fsame" checked style="width:22px;min-height:22px"><span id="fsamet"></span></label>
     <div class="row" style="margin-top:16px">
       <button type="button" class="danger" id="fdel">삭제</button>
       <button type="button" id="fcancel">취소</button>
@@ -496,6 +497,7 @@ addEventListener('hashchange',()=>{S.off=0;render();scrollTo(0,0)});
 
 /* ---------- dialog ---------- */
 const D={t:'out',cat:null,edit:null};
+const sameAs=t=>t.memo&&t.type!=='move'?S.tx.filter(o=>o.id!==t.id&&o.type!=='move'&&o.type===t.type&&(o.memo||'')===t.memo):[];
 function fillDlg(){
   document.querySelectorAll('#tseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===D.t));
   const cats=S.cfg.cats.filter(c=>c.kind===(D.t==='in'?'in':'out'));
@@ -517,6 +519,7 @@ function openDlg(t){
   fillDlg();
   const c=cat(D.cat);$('#fneed').value=t&&t.type==='out'?(t.need===false?'0':'1'):(c&&c.need===false?'0':'1');
   $('#fself').checked=!!(t&&t.self);fillDlg();
+  const sm=t?sameAs(t):[];$('#fsamew').hidden=!sm.length;$('#fsame').checked=true;$('#fsamet').textContent=`내용이 '${t&&t.memo||''}'인 다른 기록 ${sm.length}건도 똑같이 바꾸기 (카테고리·필수/불필요·고정·이체 표시)`;
   $('#fdel').hidden=!t;
   $('#dlg').showModal();if(!t)$('#famt').focus();
 }
@@ -536,7 +539,9 @@ $('#form').onsubmit=e=>{
   if(D.t==='move')t.to=$('#fto').value;else t.cat=D.cat;
   if(D.t!=='move'&&$('#fself').checked)t.self=true;
   if(D.t==='out'){t.need=$('#fneed').value==='1';const f=$('#ffix').value;if(f)t.fixed=f==='1'}
+  const others=D.edit&&!$('#fsamew').hidden&&$('#fsame').checked&&D.t!=='move'?sameAs(D.edit):[];
   $('#dlg').close();putTx(t);
+  if(others.length){(async()=>{for(const o of others){const n=Object.assign({},o,{type:t.type,cat:t.cat});delete n.self;delete n.need;delete n.fixed;if(t.self)n.self=true;if(t.need!=null)n.need=t.need;if(t.fixed!=null)n.fixed=t.fixed;await putTx(n)}toast(`같은 내용 ${others.length}건도 바꿨어요`)})()}
   if(D.t==='out'){const r=budgetRows().find(r=>r.id===t.cat);if(r&&r.lv)toast(`${catName(r.id)} 예산 ${r.lv==='over'?'초과!':Math.floor(r.pct)+'% 사용'}`)}
 };
 
@@ -671,7 +676,7 @@ document.addEventListener('click',e=>{
 },true);
 
 /* ---------- auto update ---------- */
-const APP_VER='202612171400';
+const APP_VER='202612171411';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#reload').onclick=async()=>{$('#reload').disabled=true;let v=Date.now();try{const r=await fetch('version.json?t='+v,{cache:'no-store'});const j=await r.json();if(j.v)v=j.v+'-'+v}catch(e){}location.replace(location.pathname+'?v='+v+location.hash)};
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
