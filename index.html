@@ -296,6 +296,7 @@ function render(){
   const t=tab();
   document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+t));
   $('#pernav').style.visibility=(t==='list'||t==='stats')?'visible':'hidden';
+  if(S.view){const [y,m]=S.view.split('-').map(Number),c=monthP(0).s;S.off=(y-c.getFullYear())*12+(m-1-c.getMonth())}
   $('#plabel').textContent=S.off===0?'이번 달':pLabel(monthP(S.off));
   m.innerHTML=({home,list,budget,stats,settings})[t]();
   if(t==='stats')drawLine();
@@ -488,12 +489,14 @@ $('#main').addEventListener('change',e=>{
   const cr=el.closest('[data-cat]');
   if(cr){const c=cat(cr.dataset.cat);if(el.dataset.f==='name')c.name=el.value.trim()||c.name;if(el.dataset.f==='fixed')c.fixed=el.checked;if(el.dataset.f==='need')c.need=el.checked;saveCfg();return}
 });
-$('#prev').onclick=()=>{S.off--;render()};
-$('#next').onclick=()=>{S.off++;render()};
+function setOff(o){S.off=o;const d=monthP(o).s;S.view=o===0?null:d.getFullYear()+'-'+pad(d.getMonth()+1);try{S.view?sessionStorage.setItem('gbview',S.view):sessionStorage.removeItem('gbview')}catch(e){}render()}
+try{S.view=sessionStorage.getItem('gbview')}catch(e){}
+$('#prev').onclick=()=>setOff(S.off-1);
+$('#next').onclick=()=>setOff(S.off+1);
 $('#calb').onclick=()=>{const i=$('#cald');i.value=ds(monthP(S.off).s);try{i.showPicker()}catch(e){i.style.pointerEvents='auto';i.style.opacity='1';i.focus()}};
 $('#cald').onchange=e=>{const v=e.target.value;e.target.style.pointerEvents='none';e.target.style.opacity='0';if(!v)return;
-  const p=periodOf(pd(v)),c=monthP(0);S.off=(p.s.getFullYear()-c.s.getFullYear())*12+(p.s.getMonth()-c.s.getMonth());render()};
-addEventListener('hashchange',()=>{S.off=0;render();scrollTo(0,0)});
+  const p=periodOf(pd(v)),c=monthP(0);setOff((p.s.getFullYear()-c.s.getFullYear())*12+(p.s.getMonth()-c.s.getMonth()))};
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 
 /* ---------- dialog ---------- */
 const D={t:'out',cat:null,edit:null};
@@ -676,7 +679,7 @@ document.addEventListener('click',e=>{
 },true);
 
 /* ---------- auto update ---------- */
-const APP_VER='202612171411';
+const APP_VER='202612171416';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#reload').onclick=async()=>{$('#reload').disabled=true;let v=Date.now();try{const r=await fetch('version.json?t='+v,{cache:'no-store'});const j=await r.json();if(j.v)v=j.v+'-'+v}catch(e){}location.replace(location.pathname+'?v='+v+location.hash)};
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
