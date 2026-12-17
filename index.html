@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>내 가계부</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -663,6 +664,11 @@ document.addEventListener('click',e=>{
     if(mode==='all'){S.cfg=structuredClone(DEF);if(S.mode==='local')saveLocal();else{try{await cfgRef.set(structuredClone(DEF))}catch(e){toast('설정 초기화 실패')}}render();toast('처음 상태로 돌렸어요')}
   });
 },true);
+
+/* ---------- auto update ---------- */
+const APP_VER='202612171353';
+async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
+checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 
 /* ---------- start ---------- */
 let unsubs=[];
