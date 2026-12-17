@@ -110,6 +110,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <button class="sm" id="prev" aria-label="이전 달">◀</button>
     <span id="plabel">이번 달</span>
     <button class="sm" id="next" aria-label="다음 달">▶</button>
+    <span style="position:relative;display:inline-flex"><button class="sm" id="calb" aria-label="달력에서 날짜 골라 그 달 보기">달력</button><input type="date" id="cald" tabindex="-1" aria-hidden="true" style="position:absolute;inset:0;opacity:0;pointer-events:none;width:100%;min-height:0;padding:0;border:0"></span>
   </div>
 </header>
 <div class="banner" id="banner">불러오는 중…</div>
@@ -488,6 +489,9 @@ $('#main').addEventListener('change',e=>{
 });
 $('#prev').onclick=()=>{S.off--;render()};
 $('#next').onclick=()=>{S.off++;render()};
+$('#calb').onclick=()=>{const i=$('#cald');i.value=ds(monthP(S.off).s);try{i.showPicker()}catch(e){i.style.pointerEvents='auto';i.style.opacity='1';i.focus()}};
+$('#cald').onchange=e=>{const v=e.target.value;e.target.style.pointerEvents='none';e.target.style.opacity='0';if(!v)return;
+  const p=periodOf(pd(v)),c=monthP(0);S.off=(p.s.getFullYear()-c.s.getFullYear())*12+(p.s.getMonth()-c.s.getMonth());render()};
 addEventListener('hashchange',()=>{S.off=0;render();scrollTo(0,0)});
 
 /* ---------- dialog ---------- */
@@ -667,7 +671,7 @@ document.addEventListener('click',e=>{
 },true);
 
 /* ---------- auto update ---------- */
-const APP_VER='202612171357';
+const APP_VER='202612171400';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#reload').onclick=async()=>{$('#reload').disabled=true;let v=Date.now();try{const r=await fetch('version.json?t='+v,{cache:'no-store'});const j=await r.json();if(j.v)v=j.v+'-'+v}catch(e){}location.replace(location.pathname+'?v='+v+location.hash)};
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
