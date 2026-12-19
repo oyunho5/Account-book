@@ -78,6 +78,9 @@ details.more{margin-top:12px}details.more>summary{cursor:pointer;color:var(--tea
 .chk.mil{display:flex;gap:8px;align-items:center;font-weight:700;margin:0}.chk.mil input{width:20px;min-height:20px}
 .milsum{background:var(--soft);border-radius:18px;padding:12px 14px;margin-top:14px;display:grid;gap:6px}.milsum div{display:flex;justify-content:space-between}.milsum .tot{border-top:1px dashed var(--line);padding-top:8px;font-size:17px}.milsum .tot b{color:var(--good)}
 .datew{margin-top:12px}.datew [data-dq][aria-pressed=true]{background:var(--teal);color:#fff}
+.fillbox{background:var(--soft);border-radius:18px;padding:12px 14px;margin-top:14px}.fillbox summary{font-weight:700;cursor:pointer}.fillbox summary small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.fg label{font-size:13px}
+.ftab{display:grid;gap:4px;margin-top:10px;background:var(--card);border-radius:14px;padding:10px 12px}.ftab div{display:flex;justify-content:space-between;font-size:14px}.ftab .has{color:var(--mute)}
 .redt{color:#C62828!important;font-weight:800}
 .lvkey{display:flex;flex-wrap:wrap;gap:4px 12px}.lvkey span{white-space:nowrap}.lvkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .bud{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -404,6 +407,14 @@ const tab=()=>TABS.includes(location.hash.slice(1))?location.hash.slice(1):'home
 /* ---------- 군인 (병 봉급 2026) ---------- */
 const RANK=[['이병',750000],['일병',900000],['상병',1200000],['병장',1500000]];
 const rankPay=r=>(RANK.find(x=>x[0]===r)||RANK[2])[1];
+const ymAdd=(ym,k)=>{let [y,m]=ym.split('-').map(Number);m+=k-1;y+=Math.floor(m/12);m=((m%12)+12)%12;return `${y}-${String(m+1).padStart(2,'0')}`};
+// 진급 기본값: 이병 2개월, 일병 6개월, 상병 6개월
+function milPlan(){const ml=S.cfg.mil||{},en=ml.enlist||'2026-01',first=ml.first||ymAdd(en,1);
+  const p1=ml.p1||ymAdd(en,2),p2=ml.p2||ymAdd(en,8),p3=ml.p3||ymAdd(en,14);
+  const end=(S.cfg.salary&&S.cfg.salary.from)||ds(new Date()).slice(0,7),sc=salCat(),rows=[];
+  for(let ym=first;ym<end;ym=ymAdd(ym,1)){const r=ym>=p3?'병장':ym>=p2?'상병':ym>=p1?'일병':'이병';
+    const has=S.tx.some(t=>t.type==='in'&&t.cat===sc&&t.date.slice(0,7)===ym);rows.push({ym,r,pay:rankPay(r),has})}
+  return {en,first,p1,p2,p3,rows}}
 function milCat(){let c=S.cfg.cats.find(c=>c.kind==='out'&&c.name==='군적금');if(!c){c={id:'cmil',name:'군적금',kind:'out',fixed:true,need:true,save:true};S.cfg.cats.push(c);saveCfg()}return c.id}
 /* ---------- 월급 자동 기록 ---------- */
 const salCat=()=>(S.cfg.cats.find(c=>c.kind==='in'&&c.name==='월급')||S.cfg.cats.find(c=>c.kind==='in')||{}).id;
@@ -414,7 +425,7 @@ async function autoSalary(){
   const sc=salCat();if(!sc)return;
   salBusy=true;noRec=true;
   try{
-    const now=new Date(),td=ds(now);let [y,m]=sl.from.split('-').map(Number);m-=1;
+    const now=new Date(),td=ds(now);let [y,m]=((sl.fillFrom&&sl.fillFrom<sl.from)?sl.fillFrom:sl.from).split('-').map(Number);m-=1;
     while(y<now.getFullYear()||(y===now.getFullYear()&&m<=now.getMonth())){
       const ym=`${y}-${String(m+1).padStart(2,'0')}`,date=`${ym}-${String(Math.min(sl.day||1,lastDay(y,m))).padStart(2,'0')}`,id='sal-'+ym;
       const same=S.tx.filter(t=>t.type==='in'&&t.cat===sc&&t.date.slice(0,7)===ym);
@@ -422,7 +433,7 @@ async function autoSalary(){
       const ml=S.cfg.mil,msIds=S.tx.filter(t=>t.auto&&t.id.startsWith('msv-'+ym+'-')).map(t=>t.id);
       if(mine&&other&&mine.auto){for(const d of [id,...msIds]){S.tx=S.tx.filter(t=>t.id!==d);if(S.mode==='local')saveLocal();else{try{await txCol.doc(d).delete()}catch(e){}}}}
       else{
-        if(!same.length&&date<=td&&!(sl.skip||[]).includes(ym)){
+        if(ym>=sl.from&&!same.length&&date<=td&&!(sl.skip||[]).includes(ym)){
           await putTx({id,type:'in',amt:sl.amt,cat:sc,acc:sl.acc||(S.cfg.accounts[0]||{}).id,date,memo:'월급',auto:1,ts:Date.now()});
         }
         // 군적금: 자동 월급이 있는 달에만, 군인 설정을 켠 달부터
@@ -615,6 +626,15 @@ function drawLine(){
   nwRO&&nwRO.disconnect();nwRO=new ResizeObserver(draw);nwRO.observe(svg);draw();
 }
 
+function fillBox(){const P=milPlan(),todo=P.rows.filter(r=>!r.has),sum=todo.reduce((a,r)=>a+r.pay,0);
+  const mi=(id,lab,v)=>`<div><label for="${id}">${lab}</label><input type="month" id="${id}" value="${v}"></div>`;
+  return `<details class="fillbox"${S.open.has('fill')?' open':''} data-k="fill"><summary>지난 월급 채우기 <small>입대 후 받은 월급을 계급별로 한 번에 기록</small></summary>
+    <div class="fg">${mi('milen','입대한 달',P.en)}${mi('milfirst','첫 월급 받은 달',P.first)}${mi('milp1','일병 진급',P.p1)}${mi('milp2','상병 진급',P.p2)}</div>
+    <p class="note">진급 달은 보통 기간(이병 2개월, 일병 6개월, 상병 6개월)으로 미리 넣어 두었어요. 실제와 다르면 고쳐 주세요.</p>
+    ${P.rows.length?`<div class="ftab">${P.rows.map(r=>`<div class="${r.has?'has':''}"><span>${+r.ym.slice(5)}월 · ${r.r}</span><b>${r.has?'이미 있음':won(r.pay)}</b></div>`).join('')}</div>
+    <button class="pri" id="fillgo" style="margin-top:10px"${todo.length?'':' disabled'}>${todo.length?`${todo.length}달 월급 ${won(sum)} 기록하기`:'채울 달이 없어요'}</button>
+    <p class="note">'이미 있음'은 거래내역 가져오기 등으로 월급이 들어 있는 달이라 건너뛰어요. 지난 달 군적금은 순자산에 영향이 없어서 따로 기록하지 않아요.</p>`:'<p class="note">채울 달이 없어요.</p>'}
+  </details>`}
 function milCard(){
   const ml=S.cfg.mil||{},on=!!ml.on;
   if(!on)return `<section class="card"><h2>군인</h2><label class="chk mil"><input type="checkbox" id="milon"> 군인이에요 (병사 월급·군적금 자동 기록)</label><p class="note">켜면 계급만 고르면 월급이 정해지고, 월급날마다 월급과 군적금이 한 번에 기록돼요.</p></section>`;
@@ -627,6 +647,7 @@ function milCard(){
     ${(ml.saves||[]).map((v,i)=>`<div class="row" style="gap:8px;margin-bottom:8px"><input data-ms="name" data-i="${i}" value="${esc(v.name||'')}" aria-label="적금 이름" placeholder="예: 국민 군적금" style="flex:3"><input data-ms="amt" data-i="${i}" inputmode="numeric" value="${(+v.amt||0).toLocaleString('ko-KR')}" aria-label="한 달 넣는 금액" style="flex:2"><button class="sm danger" data-msrm="${i}" aria-label="적금 지우기" style="flex:none">✕</button></div>`).join('')}
     <button class="sm" id="msadd">+ 군적금 추가</button>
     <div class="milsum"><div><span>월급</span><b>${won(pay)}</b></div><div><span>군적금</span><b>− ${won(sv)}</b></div><div class="tot"><span>${a?esc(a.name)+'에 ':''}들어오는 돈</span><b>${won(pay-sv)}</b></div></div>
+    ${fillBox()}
     <p class="note">매달 ${(S.cfg.salary||{}).day||10}일에 월급 ${won(pay)}과 군적금 ${(ml.saves||[]).filter(v=>v.amt>0).length}건이 자동으로 기록돼요. 군적금은 '군적금' 저축 카테고리로 잡혀서 예산에는 들어가고, 순자산은 줄지 않아요. 날짜와 통장은 위 '월급 자동 기록'에서 바꿔요.</p></section>`;
 }
 function settings(){
@@ -699,6 +720,7 @@ $('#main').addEventListener('change',e=>{
   if(el.id==='startd'){S.cfg.start=el.value||'';saveCfg();return}
   if(el.id==='payday'){S.cfg.payday=+el.value;saveCfg();render();return}
   if(el.id==='milon'){const n=new Date(),ym=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;S.cfg.mil=Object.assign({rank:'상병',saves:[{name:'군적금',amt:0}]},S.cfg.mil||{},{on:el.checked});if(el.checked){S.cfg.mil.from=S.cfg.mil.from||ym;S.cfg.salary=Object.assign({day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:true,amt:rankPay(S.cfg.mil.rank)});S.cfg.salary.from=S.cfg.salary.from||ym}saveCfg();render();return}
+  if(['milen','milfirst','milp1','milp2'].includes(el.id)&&el.value){const k={milen:'enlist',milfirst:'first',milp1:'p1',milp2:'p2'}[el.id];S.cfg.mil[k]=el.value;if(el.id==='milen'){delete S.cfg.mil.first;delete S.cfg.mil.p1;delete S.cfg.mil.p2;delete S.cfg.mil.p3}saveCfg();render();return}
   if(el.id==='milrank'){S.cfg.mil.rank=el.value;S.cfg.salary.amt=rankPay(el.value);const cur=S.tx.find(t=>t.id==='sal-'+ds(new Date()).slice(0,7)&&t.auto);if(cur)putTx(Object.assign({},cur,{amt:S.cfg.salary.amt}));saveCfg();render();return}
   if(el.dataset.ms){const v=S.cfg.mil.saves[+el.dataset.i];if(el.dataset.ms==='name')v.name=el.value.trim();else v.amt=num(el.value);saveCfg();render();return}
   if(el.id==='salon'){const n=new Date();S.cfg.salary=Object.assign({amt:0,day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:el.checked});if(el.checked&&!S.cfg.salary.from)S.cfg.salary.from=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;saveCfg();render();return}
@@ -926,6 +948,10 @@ async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{
 $('#undo').onclick=()=>undo();
 document.addEventListener('click',e=>{
   if(e.target.id==='newaccgo'){const n=($('#newacc').value||'').trim();if(!n){toast('통장 이름을 적어 주세요');return}const id='a'+uid();S.cfg.accounts.push({id,name:n,init:0});S.cfg.salary.acc=id;const ym=ds(new Date()).slice(0,7);S.tx.filter(t=>t.auto&&(t.id==='sal-'+ym||t.id.startsWith('msv-'+ym+'-'))).forEach(t=>putTx(Object.assign({},t,{acc:id})));saveCfg();render();toast(n+' 통장을 만들고 월급 받는 통장으로 정했어요');return}
+  if(e.target.id==='fillgo'){const P=milPlan(),sc=salCat(),a=(S.cfg.salary||{}).acc||(S.cfg.accounts[0]||{}).id,d=(S.cfg.salary||{}).day||10;grp('지난 월급 채우기');
+    const todo=P.rows.filter(r=>!r.has);S.cfg.salary.fillFrom=P.first;saveCfg();
+    todo.forEach(r=>{const [y,m]=r.ym.split('-').map(Number);putTx({id:'sal-'+r.ym,type:'in',amt:r.pay,cat:sc,acc:a,date:`${r.ym}-${String(Math.min(d,lastDay(y,m-1))).padStart(2,'0')}`,memo:`월급 (${r.r})`,auto:1,ts:Date.now()})});
+    toast(todo.length+'달 월급을 기록했어요');return}
   if(e.target.id==='msadd'){S.cfg.mil.saves=[...(S.cfg.mil.saves||[]),{name:'',amt:0}];saveCfg();render();return}
   const r=e.target.closest('[data-msrm]');if(r){S.cfg.mil.saves.splice(+r.dataset.msrm,1);saveCfg();render()}
 });
