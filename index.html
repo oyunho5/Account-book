@@ -525,12 +525,14 @@ function budget(){
   </div>`;
 }
 
-function donutSvg(parts){const COL=parts.map(p=>catColor(p.k));
+const RAINBOW=['#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#283593','#8e24aa','#ec407a','#00897b','#8d6e63','#78909c'];
+const rbCol=i=>RAINBOW[i%RAINBOW.length];
+function donutSvg(parts){const COL=parts.map((p,i)=>rbCol(i));
   const tot=parts.reduce((a,p)=>a+p.v,0);let acc=0;
   const segs=parts.map((p,i)=>{const pct=p.v/tot*100;const s=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${COL[i]}" stroke-width="6" stroke-dasharray="${pct} ${100-pct}" stroke-dashoffset="${25-acc}"/>`;acc+=pct;return s}).join('');
   return `<svg viewBox="0 0 42 42" role="img" aria-label="카테고리별 지출 비율">${segs}<text x="21" y="20" text-anchor="middle" font-size="3.4" fill="currentColor" opacity=".7">합계</text><text x="21" y="25" text-anchor="middle" font-size="4.2" font-weight="800" fill="currentColor">${esc(man(tot))}</text></svg>`;
 }
-function startMonth(){const s0=S.cfg.start||((S.tx.filter(t=>!t.imp).map(t=>t.date).sort()[0])||'');return s0?periodOf(pd(s0)).s.getTime():null}
+function startMonth(){const tsMin=Math.min(...S.tx.map(t=>t.ts).filter(v=>v>1e12));const s0=S.cfg.start||(isFinite(tsMin)?ds(new Date(tsMin)):((S.tx.filter(t=>!t.imp).map(t=>t.date).sort()[0])||''));return s0?periodOf(pd(s0)).s.getTime():null}
 function stats(){
   const p=monthP(S.off);
   const by={};S.tx.filter(t=>t.type==='out'&&!t.self&&inP(t,p)).forEach(t=>by[t.cat]=(by[t.cat]||0)+t.amt);
@@ -541,7 +543,7 @@ function stats(){
   const sm=startMonth();const ms=[];for(let k=5;k>=0;k--){const q=monthP(S.off-k);ms.push({l:(q.s.getMonth()+1)+'월',v:spentIn(q),st:sm===q.s.getTime()})}
   const mx=Math.max(1,...ms.map(x=>x.v));
   return `<div class="grid two">
-  <section class="card"><h2>카테고리별 지출</h2>${tot?`<div class="donut">${donutSvg(parts)}<div class="leg">${parts.map((x,i)=>`<div><i style="background:${catColor(x.k)}"></i><span>${esc(catName(x.k))}</span><b>${Math.round(x.v/tot*100)}%</b>&nbsp;<small class="note">${esc(man(x.v))}</small></div>`).join('')}</div></div>`:'<p class="empty">이 기간 지출이 없어요.</p>'}</section>
+  <section class="card"><h2>카테고리별 지출</h2>${tot?`<div class="donut">${donutSvg(parts)}<div class="leg">${parts.map((x,i)=>`<div><i style="background:${rbCol(i)}"></i><span>${esc(catName(x.k))}</span><b>${Math.round(x.v/tot*100)}%</b>&nbsp;<small class="note">${esc(man(x.v))}</small></div>`).join('')}</div></div>`:'<p class="empty">이 기간 지출이 없어요.</p>'}</section>
   <section class="card"><h2>필수 vs 불필요</h2>${tot?`<div class="split"><i style="width:${need/tot*100}%;background:var(--good)"></i><i style="width:${(tot-need)/tot*100}%;background:var(--claret)"></i></div><div class="row"><span>필수 <b>${won(need)}</b></span><span style="text-align:end;color:var(--claret)">불필요 <b>${won(tot-need)}</b></span></div><p class="note">불필요 지출을 0원으로 만들면 한 달에 ${won(tot-need)}, 1년이면 ${won((tot-need)*12)}을 지킬 수 있어요.</p>`:'<p class="empty">이 기간 지출이 없어요.</p>'}</section>
   <section class="card"><h2>순자산 추이</h2><svg class="lineh" id="nwline" role="img" aria-label="최근 6개월 순자산 추이"></svg><p class="note">각 달 마지막 날 기준. 설정의 계좌 시작 잔액 + 모든 기록으로 계산해요.</p></section>
   <section class="card"><h2>월별 지출</h2><div class="cols" style="margin-top:20px">${ms.map((x,i)=>`${x.st&&i>0?'<div class="st"><span>가계부 시작</span></div>':''}<div><b>${esc(man(x.v))}</b><i style="height:${x.v/mx*100}%"></i>${esc(x.l)}</div>`).join('')}</div></section>
