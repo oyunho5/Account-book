@@ -915,7 +915,7 @@ document.addEventListener('click',e=>{
 },true);
 
 /* ---------- auto update ---------- */
-const APP_VER='202612192346';
+const APP_VER='202612192359';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#undo').onclick=()=>undo();
 document.addEventListener('click',e=>{
