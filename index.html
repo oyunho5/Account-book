@@ -216,14 +216,14 @@ dialog::backdrop{background:light-dark(rgba(90,50,30,.35),rgba(0,0,0,.6))}
     </div>
     <div class="amtbox"><label for="famt" id="famtlab">얼마를 썼나요?</label><div class="w"><span>₩</span><input id="famt" class="amt" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
     <div class="datew"><label for="fdate">날짜</label><div class="row" style="gap:8px;align-items:center"><input id="fdate" type="date" style="flex:1"><button type="button" class="sm" data-dq="0" style="flex:none">오늘</button><button type="button" class="sm" data-dq="1" style="flex:none">어제</button></div></div>
-    <div id="fcatw"><label>카테고리</label><div class="chips" id="fcats"></div></div>
-    <label for="fmemo">메모</label><input id="fmemo" autocomplete="off" placeholder="예: 친구랑 카페">
-    <div id="foutw" class="needc"><div class="q"><b>꼭 필요한 지출이었나요?</b><small id="fneedsub">잘 모르겠으면 일주일 뒤에 다시 물어볼게요</small></div><input type="hidden" id="fneed" value="1"><div class="row" id="fneedb" style="flex:none;gap:8px"></div></div>
-    <details class="more" id="fmore"><summary>더 보기 (통장, 고정 지출, 이체)</summary>
-    <div class="row">
+    <div class="row" style="margin-top:4px">
       <div><label for="facc" id="facclab">계좌</label><select id="facc"></select></div>
       <div id="ftow"><label for="fto">받는 계좌</label><select id="fto"></select></div>
     </div>
+    <div id="fcatw"><label>카테고리</label><div class="chips" id="fcats"></div></div>
+    <label for="fmemo">메모</label><input id="fmemo" autocomplete="off" placeholder="예: 친구랑 카페">
+    <div id="foutw" class="needc"><div class="q"><b>꼭 필요한 지출이었나요?</b><small id="fneedsub">잘 모르겠으면 일주일 뒤에 다시 물어볼게요</small></div><input type="hidden" id="fneed" value="1"><div class="row" id="fneedb" style="flex:none;gap:8px"></div></div>
+    <details class="more" id="fmore"><summary>더 보기 (고정 지출, 내 통장끼리 이체)</summary>
     <label id="fselfw" style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="fself" style="width:22px;min-height:22px">내 통장끼리 옮긴 돈 (지출·수입에서 빼기)</label>
     <div id="ffixw" class="row">
       <div><label for="ffix">고정 지출</label><select id="ffix"><option value="">자동 판단</option><option value="1">고정 지출</option><option value="0">고정 아님</option></select></div>
@@ -621,6 +621,8 @@ function milCard(){
   const pay=S.cfg.salary&&S.cfg.salary.amt||rankPay(ml.rank),sv=(ml.saves||[]).reduce((a,v)=>a+(+v.amt||0),0),a=acc((S.cfg.salary||{}).acc);
   return `<section class="card"><h2>군인</h2><label class="chk mil"><input type="checkbox" id="milon" checked> 군인이에요</label>
     <label for="milrank" style="margin-top:12px">계급</label><select id="milrank">${RANK.map(([r,v])=>`<option value="${r}"${ml.rank===r?' selected':''}>${r} · ${won(v)}</option>`).join('')}</select>
+    <label for="salacc2" style="margin-top:12px">월급 받는 통장</label><select id="salacc2">${S.cfg.accounts.map(x=>`<option value="${esc(x.id)}"${(S.cfg.salary||{}).acc===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
+    <div class="row" style="gap:8px;margin-top:8px"><input id="newacc" placeholder="목록에 없으면 이름 적고 추가 (예: 하나 나라사랑)" aria-label="새 통장 이름"><button class="sm" id="newaccgo" style="flex:none">통장 추가</button></div>
     <label style="margin-top:12px">월급에서 바로 빠지는 군적금</label>
     ${(ml.saves||[]).map((v,i)=>`<div class="row" style="gap:8px;margin-bottom:8px"><input data-ms="name" data-i="${i}" value="${esc(v.name||'')}" aria-label="적금 이름" placeholder="예: 국민 군적금" style="flex:3"><input data-ms="amt" data-i="${i}" inputmode="numeric" value="${(+v.amt||0).toLocaleString('ko-KR')}" aria-label="한 달 넣는 금액" style="flex:2"><button class="sm danger" data-msrm="${i}" aria-label="적금 지우기" style="flex:none">✕</button></div>`).join('')}
     <button class="sm" id="msadd">+ 군적금 추가</button>
@@ -702,7 +704,7 @@ $('#main').addEventListener('change',e=>{
   if(el.id==='salon'){const n=new Date();S.cfg.salary=Object.assign({amt:0,day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:el.checked});if(el.checked&&!S.cfg.salary.from)S.cfg.salary.from=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;saveCfg();render();return}
   if(el.id==='salamt'){S.cfg.salary.amt=num(el.value);const cur=S.tx.find(t=>t.id==='sal-'+ds(new Date()).slice(0,7)&&t.auto&&!t.edited);if(cur&&S.cfg.salary.amt)putTx(Object.assign({},cur,{amt:S.cfg.salary.amt}));saveCfg();render();return}
   if(el.id==='salday'){S.cfg.salary.day=+el.value;saveCfg();render();return}
-  if(el.id==='salacc'){S.cfg.salary.acc=el.value;saveCfg();render();return}
+  if(el.id==='salacc'||el.id==='salacc2'){S.cfg.salary.acc=el.value;const ym=ds(new Date()).slice(0,7);S.tx.filter(t=>t.auto&&(t.id==='sal-'+ym||t.id.startsWith('msv-'+ym+'-'))&&t.acc!==el.value).forEach(t=>putTx(Object.assign({},t,{acc:el.value})));saveCfg();render();return}
   const bud=el.closest('.bud');
   if(bud){const B=S.cfg.budgets[bud.dataset.cat];if(el.dataset.act==='per')B.per=el.value;if(el.dataset.act==='amt')B.amt=num(el.value);saveCfg();dirty=true;return}
   const ar=el.closest('[data-acc]');
@@ -923,6 +925,7 @@ const APP_VER='202612200001';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#undo').onclick=()=>undo();
 document.addEventListener('click',e=>{
+  if(e.target.id==='newaccgo'){const n=($('#newacc').value||'').trim();if(!n){toast('통장 이름을 적어 주세요');return}const id='a'+uid();S.cfg.accounts.push({id,name:n,init:0});S.cfg.salary.acc=id;const ym=ds(new Date()).slice(0,7);S.tx.filter(t=>t.auto&&(t.id==='sal-'+ym||t.id.startsWith('msv-'+ym+'-'))).forEach(t=>putTx(Object.assign({},t,{acc:id})));saveCfg();render();toast(n+' 통장을 만들고 월급 받는 통장으로 정했어요');return}
   if(e.target.id==='msadd'){S.cfg.mil.saves=[...(S.cfg.mil.saves||[]),{name:'',amt:0}];saveCfg();render();return}
   const r=e.target.closest('[data-msrm]');if(r){S.cfg.mil.saves.splice(+r.dataset.msrm,1);saveCfg();render()}
 });
