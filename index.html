@@ -75,6 +75,8 @@ details.more{margin-top:12px}details.more>summary{cursor:pointer;color:var(--tea
 .bb .bar{height:14px}.bbb{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:13px;color:var(--mute)}
 .tag.sv{background:light-dark(#dcf3e6,#1f3a2b);color:light-dark(#1f6b45,#8be0b3)}
 .salbox{background:var(--soft);border-radius:18px;padding:12px 14px;margin:6px 0 14px}.salbox .chk{display:flex;gap:8px;align-items:center;font-weight:700;margin:0}.salbox .chk input{width:20px;min-height:20px}
+.chk.mil{display:flex;gap:8px;align-items:center;font-weight:700;margin:0}.chk.mil input{width:20px;min-height:20px}
+.milsum{background:var(--soft);border-radius:18px;padding:12px 14px;margin-top:14px;display:grid;gap:6px}.milsum div{display:flex;justify-content:space-between}.milsum .tot{border-top:1px dashed var(--line);padding-top:8px;font-size:17px}.milsum .tot b{color:var(--good)}
 .redt{color:#C62828!important;font-weight:800}
 .lvkey{display:flex;flex-wrap:wrap;gap:4px 12px}.lvkey span{white-space:nowrap}.lvkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .bud{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -311,6 +313,7 @@ async function putTx(t){
 }
 async function delTx(id){
   recTx(id);
+  if(String(id).startsWith('msv-')&&S.cfg.mil){S.cfg.mil.skip=[...new Set([...(S.cfg.mil.skip||[]),id])];saveCfg()}
   if(String(id).startsWith('sal-')&&S.cfg.salary){const ym=id.slice(4);S.cfg.salary.skip=[...new Set([...(S.cfg.salary.skip||[]),ym])];saveCfg()}
   const old=S.tx.find(x=>x.id===id);S.tx=S.tx.filter(x=>x.id!==id);
   if(S.mode==='local')saveLocal();else{try{await txCol.doc(id).delete()}catch(e){toast('삭제 실패')}}
@@ -397,6 +400,10 @@ function toast(msg,undo){
 /* ---------- render ---------- */
 const TABS=['home','list','budget','stats','settings'];
 const tab=()=>TABS.includes(location.hash.slice(1))?location.hash.slice(1):'home';
+/* ---------- 군인 (병 봉급 2026) ---------- */
+const RANK=[['이병',750000],['일병',900000],['상병',1200000],['병장',1500000]];
+const rankPay=r=>(RANK.find(x=>x[0]===r)||RANK[2])[1];
+function milCat(){let c=S.cfg.cats.find(c=>c.kind==='out'&&c.name==='군적금');if(!c){c={id:'cmil',name:'군적금',kind:'out',fixed:true,need:true,save:true};S.cfg.cats.push(c);saveCfg()}return c.id}
 /* ---------- 월급 자동 기록 ---------- */
 const salCat=()=>(S.cfg.cats.find(c=>c.kind==='in'&&c.name==='월급')||S.cfg.cats.find(c=>c.kind==='in')||{}).id;
 let salBusy=false;
@@ -411,9 +418,18 @@ async function autoSalary(){
       const ym=`${y}-${String(m+1).padStart(2,'0')}`,date=`${ym}-${String(Math.min(sl.day||1,lastDay(y,m))).padStart(2,'0')}`,id='sal-'+ym;
       const same=S.tx.filter(t=>t.type==='in'&&t.cat===sc&&t.date.slice(0,7)===ym);
       const mine=same.find(t=>t.id===id),other=same.some(t=>t.id!==id);
-      if(mine&&other&&mine.auto){S.tx=S.tx.filter(t=>t.id!==id);if(S.mode==='local')saveLocal();else{try{await txCol.doc(id).delete()}catch(e){}}}
-      else if(!same.length&&date<=td&&!(sl.skip||[]).includes(ym)){
-        await putTx({id,type:'in',amt:sl.amt,cat:sc,acc:sl.acc||(S.cfg.accounts[0]||{}).id,date,memo:'월급',auto:1,ts:Date.now()});
+      const ml=S.cfg.mil,msIds=S.tx.filter(t=>t.auto&&t.id.startsWith('msv-'+ym+'-')).map(t=>t.id);
+      if(mine&&other&&mine.auto){for(const d of [id,...msIds]){S.tx=S.tx.filter(t=>t.id!==d);if(S.mode==='local')saveLocal();else{try{await txCol.doc(d).delete()}catch(e){}}}}
+      else{
+        if(!same.length&&date<=td&&!(sl.skip||[]).includes(ym)){
+          await putTx({id,type:'in',amt:sl.amt,cat:sc,acc:sl.acc||(S.cfg.accounts[0]||{}).id,date,memo:'월급',auto:1,ts:Date.now()});
+        }
+        // 군적금: 자동 월급이 있는 달에만, 군인 설정을 켠 달부터
+        if(ml&&ml.on&&ml.from&&ym>=ml.from&&S.tx.some(t=>t.id===id)&&!other&&date<=td){
+          const mc=milCat();
+          for(const [i,v] of (ml.saves||[]).entries()){const sid=`msv-${ym}-${i}`;
+            if(v.amt>0&&!S.tx.some(t=>t.id===sid)&&!(ml.skip||[]).includes(sid))await putTx({id:sid,type:'out',amt:v.amt,cat:mc,acc:sl.acc||(S.cfg.accounts[0]||{}).id,date,memo:v.name||'군적금',need:true,auto:1,ts:Date.now()})}
+        }
       }
       m++;if(m>11){m=0;y++}
     }
@@ -598,6 +614,18 @@ function drawLine(){
   nwRO&&nwRO.disconnect();nwRO=new ResizeObserver(draw);nwRO.observe(svg);draw();
 }
 
+function milCard(){
+  const ml=S.cfg.mil||{},on=!!ml.on;
+  if(!on)return `<section class="card"><h2>군인</h2><label class="chk mil"><input type="checkbox" id="milon"> 군인이에요 (병사 월급·군적금 자동 기록)</label><p class="note">켜면 계급만 고르면 월급이 정해지고, 월급날마다 월급과 군적금이 한 번에 기록돼요.</p></section>`;
+  const pay=S.cfg.salary&&S.cfg.salary.amt||rankPay(ml.rank),sv=(ml.saves||[]).reduce((a,v)=>a+(+v.amt||0),0),a=acc((S.cfg.salary||{}).acc);
+  return `<section class="card"><h2>군인</h2><label class="chk mil"><input type="checkbox" id="milon" checked> 군인이에요</label>
+    <label for="milrank" style="margin-top:12px">계급</label><select id="milrank">${RANK.map(([r,v])=>`<option value="${r}"${ml.rank===r?' selected':''}>${r} · ${won(v)}</option>`).join('')}</select>
+    <label style="margin-top:12px">월급에서 바로 빠지는 군적금</label>
+    ${(ml.saves||[]).map((v,i)=>`<div class="row" style="gap:8px;margin-bottom:8px"><input data-ms="name" data-i="${i}" value="${esc(v.name||'')}" aria-label="적금 이름" placeholder="예: 국민 군적금" style="flex:3"><input data-ms="amt" data-i="${i}" inputmode="numeric" value="${(+v.amt||0).toLocaleString('ko-KR')}" aria-label="한 달 넣는 금액" style="flex:2"><button class="sm danger" data-msrm="${i}" aria-label="적금 지우기" style="flex:none">✕</button></div>`).join('')}
+    <button class="sm" id="msadd">+ 군적금 추가</button>
+    <div class="milsum"><div><span>월급</span><b>${won(pay)}</b></div><div><span>군적금</span><b>− ${won(sv)}</b></div><div class="tot"><span>${a?esc(a.name)+'에 ':''}들어오는 돈</span><b>${won(pay-sv)}</b></div></div>
+    <p class="note">매달 ${(S.cfg.salary||{}).day||10}일에 월급 ${won(pay)}과 군적금 ${(ml.saves||[]).filter(v=>v.amt>0).length}건이 자동으로 기록돼요. 군적금은 '군적금' 저축 카테고리로 잡혀서 예산에는 들어가고, 순자산은 줄지 않아요. 날짜와 통장은 위 '월급 자동 기록'에서 바꿔요.</p></section>`;
+}
 function settings(){
   const days=Array.from({length:31},(_,i)=>`<option value="${i+1}"${S.cfg.payday===i+1?' selected':''}>${i+1}일</option>`).join('');
   return `<div class="grid">
@@ -609,6 +637,7 @@ function settings(){
     <p class="note">매달 ${S.cfg.salary.day||1}일에 월급 ${won(S.cfg.salary.amt||0)}이 자동으로 기록돼요. 금액이 바뀌면 여기 금액만 고치세요. 한 달만 다르면 내역에서 그 기록만 눌러 고치면 돼요. 거래내역 가져오기로 같은 달 월급이 들어오면 자동 기록은 알아서 지워져요.</p>`:'<p class="note">켜면 매달 월급날에 월급이 저절로 기록돼서, 금액만 맞춰 두면 돼요.</p>'}</div>
     <label for="startd">가계부 시작한 날</label><input type="date" id="startd" value="${esc(S.cfg.start||'')}"><p class="note">통계 그래프에 '가계부 시작' 선으로 표시돼요. 비워 두면 앱에 처음 기록을 넣은 날을 써요.</p>
   </section>
+  ${milCard()}
   <section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">기록을 시작할 때 각 통장에 있던 돈을 넣으면 순자산과 '몇 개월 버티나'가 맞게 나와요.</p>
     ${S.cfg.accounts.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><input data-f="init" inputmode="numeric" value="${(+a.init||0).toLocaleString('ko-KR')}" aria-label="시작 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')}
     <button id="adda">+ 계좌 추가</button></section>
@@ -666,6 +695,9 @@ $('#main').addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='startd'){S.cfg.start=el.value||'';saveCfg();return}
   if(el.id==='payday'){S.cfg.payday=+el.value;saveCfg();render();return}
+  if(el.id==='milon'){const n=new Date(),ym=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;S.cfg.mil=Object.assign({rank:'상병',saves:[{name:'군적금',amt:0}]},S.cfg.mil||{},{on:el.checked});if(el.checked){S.cfg.mil.from=S.cfg.mil.from||ym;S.cfg.salary=Object.assign({day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:true,amt:rankPay(S.cfg.mil.rank)});S.cfg.salary.from=S.cfg.salary.from||ym}saveCfg();render();return}
+  if(el.id==='milrank'){S.cfg.mil.rank=el.value;S.cfg.salary.amt=rankPay(el.value);const cur=S.tx.find(t=>t.id==='sal-'+ds(new Date()).slice(0,7)&&t.auto);if(cur)putTx(Object.assign({},cur,{amt:S.cfg.salary.amt}));saveCfg();render();return}
+  if(el.dataset.ms){const v=S.cfg.mil.saves[+el.dataset.i];if(el.dataset.ms==='name')v.name=el.value.trim();else v.amt=num(el.value);saveCfg();render();return}
   if(el.id==='salon'){const n=new Date();S.cfg.salary=Object.assign({amt:0,day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:el.checked});if(el.checked&&!S.cfg.salary.from)S.cfg.salary.from=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;saveCfg();render();return}
   if(el.id==='salamt'){S.cfg.salary.amt=num(el.value);const cur=S.tx.find(t=>t.id==='sal-'+ds(new Date()).slice(0,7)&&t.auto&&!t.edited);if(cur&&S.cfg.salary.amt)putTx(Object.assign({},cur,{amt:S.cfg.salary.amt}));saveCfg();render();return}
   if(el.id==='salday'){S.cfg.salary.day=+el.value;saveCfg();render();return}
@@ -886,6 +918,10 @@ document.addEventListener('click',e=>{
 const APP_VER='202612192346';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#undo').onclick=()=>undo();
+document.addEventListener('click',e=>{
+  if(e.target.id==='msadd'){S.cfg.mil.saves=[...(S.cfg.mil.saves||[]),{name:'',amt:0}];saveCfg();render();return}
+  const r=e.target.closest('[data-msrm]');if(r){S.cfg.mil.saves.splice(+r.dataset.msrm,1);saveCfg();render()}
+});
 document.addEventListener('click',async e=>{const rb=e.target.closest('[data-reload]');if(!rb)return;rb.disabled=true;let v=Date.now();try{const r=await fetch('version.json?t='+v,{cache:'no-store'});const j=await r.json();if(j.v)v=j.v+'-'+v}catch(e){}location.replace(location.pathname+'?v='+v+location.hash)});
 const verText=v=>{const m=String(v).match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);return m?`${m[1]}.${m[2]}.${m[3]} ${m[4]}:${m[5]}`:v};
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
