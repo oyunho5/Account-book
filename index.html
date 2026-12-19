@@ -74,6 +74,7 @@ details.more{margin-top:12px}details.more>summary{cursor:pointer;color:var(--tea
 .bb[data-lv=mid] .badge{color:#3a2a00}
 .bb .bar{height:14px}.bbb{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:13px;color:var(--mute)}
 .tag.sv{background:light-dark(#dcf3e6,#1f3a2b);color:light-dark(#1f6b45,#8be0b3)}
+.salbox{background:var(--soft);border-radius:18px;padding:12px 14px;margin:6px 0 14px}.salbox .chk{display:flex;gap:8px;align-items:center;font-weight:700;margin:0}.salbox .chk input{width:20px;min-height:20px}
 .redt{color:#C62828!important;font-weight:800}
 .lvkey{display:flex;flex-wrap:wrap;gap:4px 12px}.lvkey span{white-space:nowrap}.lvkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .bud{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -310,6 +311,7 @@ async function putTx(t){
 }
 async function delTx(id){
   recTx(id);
+  if(String(id).startsWith('sal-')&&S.cfg.salary){const ym=id.slice(4);S.cfg.salary.skip=[...new Set([...(S.cfg.salary.skip||[]),ym])];saveCfg()}
   const old=S.tx.find(x=>x.id===id);S.tx=S.tx.filter(x=>x.id!==id);
   if(S.mode==='local')saveLocal();else{try{await txCol.doc(id).delete()}catch(e){toast('삭제 실패')}}
   render();
@@ -395,7 +397,30 @@ function toast(msg,undo){
 /* ---------- render ---------- */
 const TABS=['home','list','budget','stats','settings'];
 const tab=()=>TABS.includes(location.hash.slice(1))?location.hash.slice(1):'home';
+/* ---------- 월급 자동 기록 ---------- */
+const salCat=()=>(S.cfg.cats.find(c=>c.kind==='in'&&c.name==='월급')||S.cfg.cats.find(c=>c.kind==='in')||{}).id;
+let salBusy=false;
+async function autoSalary(){
+  const sl=S.cfg.salary;if(salBusy||!sl||!sl.on||!sl.amt||!sl.from)return;
+  if(S.mode!=='local'&&!(S.cfgOk&&S.txOk))return;
+  const sc=salCat();if(!sc)return;
+  salBusy=true;noRec=true;
+  try{
+    const now=new Date(),td=ds(now);let [y,m]=sl.from.split('-').map(Number);m-=1;
+    while(y<now.getFullYear()||(y===now.getFullYear()&&m<=now.getMonth())){
+      const ym=`${y}-${String(m+1).padStart(2,'0')}`,date=`${ym}-${String(Math.min(sl.day||1,lastDay(y,m))).padStart(2,'0')}`,id='sal-'+ym;
+      const same=S.tx.filter(t=>t.type==='in'&&t.cat===sc&&t.date.slice(0,7)===ym);
+      const mine=same.find(t=>t.id===id),other=same.some(t=>t.id!==id);
+      if(mine&&other&&mine.auto){S.tx=S.tx.filter(t=>t.id!==id);if(S.mode==='local')saveLocal();else{try{await txCol.doc(id).delete()}catch(e){}}}
+      else if(!same.length&&date<=td&&!(sl.skip||[]).includes(ym)){
+        await putTx({id,type:'in',amt:sl.amt,cat:sc,acc:sl.acc||(S.cfg.accounts[0]||{}).id,date,memo:'월급',auto:1,ts:Date.now()});
+      }
+      m++;if(m>11){m=0;y++}
+    }
+  }finally{noRec=false;salBusy=false}
+}
 function render(){
+  setTimeout(autoSalary,0);
   const m=$('#main');
   if(m.contains(document.activeElement)&&document.activeElement.matches('input,select')){dirty=true;return}
   dirty=false;
@@ -414,7 +439,7 @@ function txRow(t){
   const title=t.type==='move'?`${accName(t.acc)} → ${accName(t.to)}`:(t.memo||cn);
   const fx=fixedOf(t);
   const sub=[t.type==='move'?'':cn,t.type==='move'?'':accName(t.acc)].filter(Boolean).map(esc).join(' · ');
-  const tags=(t.type==='out'&&!sf&&t.need===false?'<span class="tag w">불필요</span>':'')+(t.unsure&&!sf?'<span class="tag">잘 모르겠음</span>':'')+(isSave(t)?'<span class="tag sv">저축</span>':'')+(fx?'<span class="tag">고정</span>':'');
+  const tags=(t.type==='out'&&!sf&&t.need===false?'<span class="tag w">불필요</span>':'')+(t.unsure&&!sf?'<span class="tag">잘 모르겠음</span>':'')+(isSave(t)?'<span class="tag sv">저축</span>':'')+(t.auto?'<span class="tag sv">자동</span>':'')+(fx?'<span class="tag">고정</span>':'');
   const col=mv?'#8a8f99':t.type==='in'?'var(--teal)':catColor(t.cat);
   return `<div class="tx" data-id="${esc(t.id)}" tabindex="0" role="button"><div class="ico" style="background:${col}">${esc(mv?'↔':(cn||'?').slice(0,1))}</div><div class="m"><b>${esc(title)}</b><small>${sub}${tags}</small></div><div class="a ${mv?'mv':t.type}">${sign}${won(t.amt)}</div></div>`;
 }
@@ -578,7 +603,11 @@ function settings(){
   return `<div class="grid">
   <section class="card"><h2>기본 설정</h2>
     <label for="payday">한 달 시작일 (월급날)</label><select id="payday" aria-label="월 시작일">${days}</select><p class="note">월급날이 25일이면 25일부터 다음 달 24일까지를 한 달로 셉니다. 그 달에 날짜가 없으면 마지막 날부터 셉니다.</p>
-    <label for="startd">가계부 시작한 날</label><input type="date" id="startd" value="${esc(S.cfg.start||'')}"><p class="note">통계 그래프에 '가계부 시작' 선으로 표시돼요. 비워 두면 처음 직접 적은 기록 날짜를 써요.</p>
+    <div class="salbox"><label class="chk"><input type="checkbox" id="salon"${S.cfg.salary&&S.cfg.salary.on?' checked':''}> 월급 자동 기록</label>
+    ${S.cfg.salary&&S.cfg.salary.on?`<div class="row" style="gap:8px;margin-top:8px"><input id="salamt" inputmode="numeric" aria-label="월급 금액" value="${(S.cfg.salary.amt||0).toLocaleString('ko-KR')}" style="flex:2"><select id="salday" aria-label="월급 들어오는 날" style="flex:1">${Array.from({length:31},(_,i)=>`<option value="${i+1}"${S.cfg.salary.day===i+1?' selected':''}>${i+1}일</option>`).join('')}</select></div>
+    <select id="salacc" aria-label="월급 들어오는 통장" style="margin-top:8px">${S.cfg.accounts.map(a=>`<option value="${esc(a.id)}"${S.cfg.salary.acc===a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select>
+    <p class="note">매달 ${S.cfg.salary.day||1}일에 월급 ${won(S.cfg.salary.amt||0)}이 자동으로 기록돼요. 금액이 바뀌면 여기 금액만 고치세요. 한 달만 다르면 내역에서 그 기록만 눌러 고치면 돼요. 거래내역 가져오기로 같은 달 월급이 들어오면 자동 기록은 알아서 지워져요.</p>`:'<p class="note">켜면 매달 월급날에 월급이 저절로 기록돼서, 금액만 맞춰 두면 돼요.</p>'}</div>
+    <label for="startd">가계부 시작한 날</label><input type="date" id="startd" value="${esc(S.cfg.start||'')}"><p class="note">통계 그래프에 '가계부 시작' 선으로 표시돼요. 비워 두면 앱에 처음 기록을 넣은 날을 써요.</p>
   </section>
   <section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">기록을 시작할 때 각 통장에 있던 돈을 넣으면 순자산과 '몇 개월 버티나'가 맞게 나와요.</p>
     ${S.cfg.accounts.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><input data-f="init" inputmode="numeric" value="${(+a.init||0).toLocaleString('ko-KR')}" aria-label="시작 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')}
@@ -637,6 +666,10 @@ $('#main').addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='startd'){S.cfg.start=el.value||'';saveCfg();return}
   if(el.id==='payday'){S.cfg.payday=+el.value;saveCfg();render();return}
+  if(el.id==='salon'){const n=new Date();S.cfg.salary=Object.assign({amt:0,day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:el.checked});if(el.checked&&!S.cfg.salary.from)S.cfg.salary.from=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;saveCfg();render();return}
+  if(el.id==='salamt'){S.cfg.salary.amt=num(el.value);const cur=S.tx.find(t=>t.id==='sal-'+ds(new Date()).slice(0,7)&&t.auto&&!t.edited);if(cur&&S.cfg.salary.amt)putTx(Object.assign({},cur,{amt:S.cfg.salary.amt}));saveCfg();render();return}
+  if(el.id==='salday'){S.cfg.salary.day=+el.value;saveCfg();render();return}
+  if(el.id==='salacc'){S.cfg.salary.acc=el.value;saveCfg();render();return}
   const bud=el.closest('.bud');
   if(bud){const B=S.cfg.budgets[bud.dataset.cat];if(el.dataset.act==='per')B.per=el.value;if(el.dataset.act==='amt')B.amt=num(el.value);saveCfg();dirty=true;return}
   const ar=el.closest('[data-acc]');
