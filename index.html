@@ -317,7 +317,7 @@ const monthly=b=>b.per==='w'?b.amt*52/12:b.per==='y'?b.amt/12:b.amt;
 function budgetRows(){
   return Object.entries(S.cfg.budgets).filter(([id])=>cat(id)).map(([id,b])=>{
     const spent=spentIn(bPeriod(b.per),id);const pct=b.amt?spent/b.amt*100:0;
-    return {id,b,spent,pct,left:b.amt-spent,lv:pct>=100?'over':pct>=80?'warn':''}
+    return {id,b,spent,pct,left:b.amt-spent,lv:spent>b.amt?'over':pct>=80?'warn':''}
   });
 }
 
@@ -369,7 +369,7 @@ function homeBudget(){
   const p=monthP(0),inc=incomeIn(p),rows=budgetRows();
   const free=inc-rows.reduce((a,r)=>a+monthly(r.b),0);
   const mr=rows.filter(r=>r.b.per==='m'),tb=mr.reduce((a,r)=>a+r.b.amt,0),ts=mr.reduce((a,r)=>a+r.spent,0),tl=tb-ts,tp=tb?ts/tb*100:0;
-  const tlv=tp>=100?'over':tp>=80?'warn':'';
+  const tlv=ts>tb?'over':tp>=80?'warn':'';
   return `<section class="card"><div class="row" style="align-items:center"><h2 style="margin:0">예산</h2><button class="sm" style="flex:none" onclick="location.hash='budget'">예산 편집</button></div>
     ${rows.length?`${tb?`<div class="bigd" style="margin-top:10px">${ring(tp,lvCol(tlv),5,tl>=0?man(tl):'-'+man(-tl),tl>=0?'남음':'초과')}<div><div style="font-size:15px">이번 달 예산 <b>${won(tb)}</b> 중</div><div style="font-size:22px;font-weight:800;line-height:1.3">${won(ts)} 썼어요</div><div class="note">${Math.floor(tp)}% 사용${inc?` · ${free>0?`아직 할 일 없는 돈 ${won(free)}`:free===0?'모든 돈에 할 일이 있어요':`${won(-free)} 더 나눠 담음`}`:''}</div></div></div>`:''}
     <div class="dg">${rows.map(r=>`<div>${ring(r.pct,lvCol(r.lv),5,Math.floor(r.pct)+'%')}<b>${esc(catName(r.id))}</b><small style="${r.left<0?'color:var(--claret);font-weight:700':''}">${r.left>=0?man(r.left)+' 남음':man(-r.left)+' 초과'}</small></div>`).join('')}</div>
@@ -754,7 +754,7 @@ document.addEventListener('click',e=>{
 },true);
 
 /* ---------- auto update ---------- */
-const APP_VER='202612192245';
+const APP_VER='202612192246';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#undo').onclick=()=>undo();
 document.addEventListener('click',async e=>{if(e.target.id!=='reload')return;e.target.disabled=true;let v=Date.now();try{const r=await fetch('version.json?t='+v,{cache:'no-store'});const j=await r.json();if(j.v)v=j.v+'-'+v}catch(e){}location.replace(location.pathname+'?v='+v+location.hash)});
