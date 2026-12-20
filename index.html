@@ -665,11 +665,10 @@ function settings(){
     <label for="startd">가계부 시작한 날</label><input type="date" id="startd" value="${esc(S.cfg.start||'')}"><p class="note">통계 그래프에 '가계부 시작' 선으로 표시돼요. 비워 두면 앱에 처음 기록을 넣은 날을 써요.</p>
   </section>
   ${milCard()}
-  ${(()=>{BAL=balances();return ''})()}<section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">왼쪽은 이름, 오른쪽은 기록을 시작할 때 있던 돈(시작 잔액)이에요. 잘 모르면 아래 '지금 잔액으로 맞추기'를 쓰세요.</p>
-    ${S.cfg.accounts.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><input data-f="init" inputmode="numeric" value="${(+a.init||0).toLocaleString('ko-KR')}" aria-label="시작 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div><p class="note" style="margin:-4px 0 10px 4px">지금 ${won(BAL[a.id]||0)}</p>`).join('')}
+  ${(()=>{BAL=balances();return ''})()}<section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">왼쪽은 통장 이름, 오른쪽은 <b>지금 잔액</b>이에요. 통장 앱에 보이는 금액을 그대로 넣으면 순자산이 맞게 나와요. 앞으로 기록하면 이 금액이 알아서 바뀌어요.</p>
+    ${S.cfg.accounts.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><input data-f="now" inputmode="numeric" value="${(BAL[a.id]||0).toLocaleString('ko-KR')}" aria-label="지금 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')}
     <button id="adda">+ 계좌 추가</button>
-    <div class="fitbox"><b>지금 잔액으로 맞추기</b><p class="note" style="margin:2px 0 8px">통장 앱에 보이는 지금 잔액을 넣으면, 지금까지의 기록을 빼고 시작 잔액을 알아서 계산해요.</p>
-    <div class="row" style="gap:8px"><select id="fitacc" style="flex:2">${S.cfg.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select><input id="fitamt" inputmode="numeric" placeholder="지금 잔액" style="flex:2"><button class="sm" id="fitgo" style="flex:none">맞추기</button></div></div></section>
+${BAL.__save>0?`<p class="note" style="margin-top:10px">모이는 통장을 정하지 않은 저축 <b>${won(BAL.__save)}</b>도 순자산에 들어 있어요. 카테고리 관리에서 저축 카테고리의 모이는 통장을 고르면 그 통장으로 옮겨져요.</p>`:''}</section>
   <section class="card"><h2>앱 버전</h2><p style="margin:0 0 10px">지금 버전 <b>${esc(verText(APP_VER))}</b></p><button data-reload style="width:100%">↻ 새로고침 (최신 버전 불러오기)</button><p class="note">기록은 계정에 저장돼 있어서 새로고침해도 그대로예요. 새 버전이 올라오면 앱을 다시 열 때 자동으로 바뀌어요.</p></section>
   <h2 style="margin:12px 4px 0">더 보기</h2>
   <details class="card" data-k="imp"${S.open.has('imp')?' open':''}><summary><span>거래내역 가져오기<small>은행·카드 엑셀/CSV 파일로 한 번에 넣기</small></span></summary><div style="margin-top:10px"><div id="imp"><p class="note">은행·카드 앱에서 내려받은 CSV나 엑셀 파일을 고르세요. 파일은 이 브라우저 안에서만 읽고, 날짜·금액·내용만 남겨요. 이름, 계좌번호, 잔액 같은 나머지 열은 저장하지 않고 버려요.</p>
@@ -735,7 +734,7 @@ $('#main').addEventListener('change',e=>{
   const bud=el.closest('.bud');
   if(bud){const B=S.cfg.budgets[bud.dataset.cat];if(el.dataset.act==='per')B.per=el.value;if(el.dataset.act==='amt')B.amt=num(el.value);saveCfg();dirty=true;return}
   const ar=el.closest('[data-acc]');
-  if(ar){const a=acc(ar.dataset.acc);if(el.dataset.f==='name')a.name=el.value.trim()||a.name;if(el.dataset.f==='init')a.init=num(el.value);saveCfg();return}
+  if(ar){const a=acc(ar.dataset.acc);if(el.dataset.f==='name')a.name=el.value.trim()||a.name;if(el.dataset.f==='init')a.init=num(el.value);if(el.dataset.f==='now'){const cur=balances()[a.id]||0;const v=(String(el.value).trim().startsWith('-')?-1:1)*num(el.value);a.init=(+a.init||0)+(v-cur)}saveCfg();return}
   const cr=el.closest('[data-cat]');
   if(cr){const c=cat(cr.dataset.cat);if(el.dataset.f==='name')c.name=el.value.trim()||c.name;if(el.dataset.f==='fixed')c.fixed=el.checked;if(el.dataset.f==='need')c.need=el.checked;if(el.dataset.f==='save'){c.save=el.checked;saveCfg();render();return}if(el.dataset.f==='saveacc')c.saveAcc=el.value||undefined;if(!c.saveAcc)delete c.saveAcc;saveCfg();return}
 });
