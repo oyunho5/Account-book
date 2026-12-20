@@ -85,7 +85,9 @@ details.more{margin-top:12px}details.more>summary{cursor:pointer;color:var(--tea
 .cat-row .sacc{grid-column:1/-1;order:9;min-height:40px;font-size:14px}
 .set-row{grid-template-columns:minmax(0,1fr) 84px 130px 44px}
 @media(max-width:480px){.set-row{grid-template-columns:minmax(0,1fr) 120px 44px}.set-row>input[data-f=name]{grid-column:1/-1}}
-.stats.asset div{background:var(--soft)}
+.stats.asset button{background:var(--soft);border:0;box-shadow:none;border-radius:16px;padding:10px;text-align:start;display:block;min-height:0;color:var(--ink);font-weight:400}.stats.asset button span{font-size:13px}.stats.asset button[aria-pressed=true]{outline:2px solid var(--teal)}
+.akl{margin-top:10px;background:var(--soft);border-radius:16px;padding:10px 14px;display:grid;gap:6px}.akl div{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.agrp{background:var(--soft);border-radius:18px;padding:4px 12px 6px;margin-top:18px}.agrp .agh{margin-top:10px}.agrp input,.agrp select{background:var(--card)}
 .agh{display:flex;justify-content:space-between;font-size:15px;margin:14px 0 8px;padding-bottom:6px;border-bottom:1px dashed var(--line)}.agh b{color:var(--teal)}
 .redt{color:#C62828!important;font-weight:800}
 .lvkey{display:flex;flex-wrap:wrap;gap:4px 12px}.lvkey span{white-space:nowrap}.lvkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
@@ -662,7 +664,8 @@ const AKIND=[['cash','입출금 통장'],['save','저축 통장'],['invest','투
 const akind=a=>a.kind||(/적금|청약|공제|저축|예금/.test(a.name)?'save':/펀드|투자|증권|주식|ETF|CMA|연금/i.test(a.name)?'invest':'cash');
 function assetCard(){const b=balances(),tot={cash:0,save:0,invest:0};S.cfg.accounts.forEach(a=>tot[akind(a)]+=(b[a.id]||0));tot.save+=(b.__save||0);
   return `<section class="card"><div class="row" style="align-items:center"><h2 style="margin:0">내 자산</h2><b style="flex:none;font-size:18px">${won(tot.cash+tot.save+tot.invest)}</b></div>
-  <div class="stats asset" style="margin-top:12px">${AKIND.map(([k,n])=>`<div><span>${n.replace(' 통장','')}</span><b>${man(tot[k])}</b></div>`).join('')}</div></section>`}
+  <div class="stats asset" style="margin-top:12px">${AKIND.map(([k,n])=>`<button type="button" data-ak="${k}" aria-pressed="${S.ak===k}"><span>${n.replace(' 통장','')} ${S.ak===k?'▴':'▾'}</span><b>${man(tot[k])}</b></button>`).join('')}</div>
+  ${S.ak?`<div class="akl">${S.cfg.accounts.filter(a=>akind(a)===S.ak).map(a=>`<div><span>${esc(a.name)}</span><b>${won(b[a.id]||0)}</b></div>`).join('')}${S.ak==='save'&&b.__save?`<div><span>모이는 통장 미정 저축</span><b>${won(b.__save)}</b></div>`:''}${S.cfg.accounts.some(a=>akind(a)===S.ak)?'':'<div><span>아직 이 종류 통장이 없어요</span></div>'}</div>`:'<p class="note" style="margin:8px 0 0">눌러서 통장별로 자세히 보기</p>'}</section>`}
 function settings(){
   const days=Array.from({length:31},(_,i)=>`<option value="${i+1}"${S.cfg.payday===i+1?' selected':''}>${i+1}일</option>`).join('');
   return `<div class="grid">
@@ -676,7 +679,7 @@ function settings(){
   </section>
   ${milCard()}
   ${(()=>{BAL=balances();return ''})()}<section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">왼쪽은 통장 이름, 오른쪽은 <b>지금 잔액</b>이에요. 통장 앱에 보이는 금액을 그대로 넣으면 순자산이 맞게 나와요. 앞으로 기록하면 이 금액이 알아서 바뀌어요.</p>
-    ${AKIND.map(([k,n])=>{const L=S.cfg.accounts.filter(a=>akind(a)===k);if(!L.length)return '';const sum=L.reduce((x,a)=>x+(BAL[a.id]||0),0)+(k==='save'?(BAL.__save||0):0);return `<h3 class="agh"><span>${n}</span><b>${won(sum)}</b></h3>`+L.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><select data-f="kind" aria-label="통장 종류">${AKIND.map(([k,n])=>`<option value="${k}"${akind(a)===k?' selected':''}>${n.replace(' 통장','')}</option>`).join('')}</select><input data-f="now" inputmode="numeric" value="${(BAL[a.id]||0).toLocaleString('ko-KR')}" aria-label="지금 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')}).join('')}
+    ${AKIND.map(([k,n])=>{const L=S.cfg.accounts.filter(a=>akind(a)===k);if(!L.length)return '';const sum=L.reduce((x,a)=>x+(BAL[a.id]||0),0)+(k==='save'?(BAL.__save||0):0);return `<div class="agrp"><h3 class="agh"><span>${n}</span><b>${won(sum)}</b></h3>`+L.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><select data-f="kind" aria-label="통장 종류">${AKIND.map(([k,n])=>`<option value="${k}"${akind(a)===k?' selected':''}>${n.replace(' 통장','')}</option>`).join('')}</select><input data-f="now" inputmode="numeric" value="${(BAL[a.id]||0).toLocaleString('ko-KR')}" aria-label="지금 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')+'</div>'}).join('')}
     <button id="adda">+ 계좌 추가</button>
 ${BAL.__save>0?`<p class="note" style="margin-top:10px">모이는 통장을 정하지 않은 저축 <b>${won(BAL.__save)}</b>도 순자산에 들어 있어요. 카테고리 관리에서 저축 카테고리의 모이는 통장을 고르면 그 통장으로 옮겨져요.</p>`:''}</section>
   <section class="card"><h2>앱 버전</h2><p style="margin:0 0 10px">지금 버전 <b>${esc(verText(APP_VER))}</b></p><button data-reload style="width:100%">↻ 새로고침 (최신 버전 불러오기)</button><p class="note">기록은 계정에 저장돼 있어서 새로고침해도 그대로예요. 새 버전이 올라오면 앱을 다시 열 때 자동으로 바뀌어요.</p></section>
@@ -960,6 +963,7 @@ document.addEventListener('click',e=>{
 const APP_VER='202612201348';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#undo').onclick=()=>undo();
+document.addEventListener('click',e=>{const k=e.target.closest('[data-ak]');if(k){S.ak=S.ak===k.dataset.ak?null:k.dataset.ak;render()}});
 document.addEventListener('click',e=>{
   if(e.target.id==='newaccgo'){const n=($('#newacc').value||'').trim();if(!n){toast('통장 이름을 적어 주세요');return}const id='a'+uid();S.cfg.accounts.push({id,name:n,init:0});S.cfg.salary.acc=id;const ym=ds(new Date()).slice(0,7);S.tx.filter(t=>t.auto&&(t.id==='sal-'+ym||t.id.startsWith('msv-'+ym+'-'))).forEach(t=>putTx(Object.assign({},t,{acc:id})));saveCfg();render();toast(n+' 통장을 만들고 월급 받는 통장으로 정했어요');return}
   if(e.target.id==='fillgo'){const P=milPlan(),sc=salCat(),a=(S.cfg.salary||{}).acc||(S.cfg.accounts[0]||{}).id,d=(S.cfg.salary||{}).day||10;grp('지난 월급 채우기');
