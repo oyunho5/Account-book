@@ -275,7 +275,7 @@ let cfgRef=null,txCol=null,dirty=false;
 /* ---------- storage ---------- */
 function saveLocal(){try{localStorage.setItem('gb1',JSON.stringify({cfg:S.cfg,tx:S.tx}))}catch(e){}}
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem('gb1')||'null');if(j){S.cfg=norm(j.cfg);S.tx=j.tx||[]}}catch(e){}cfgPrev=structuredClone(S.cfg)}
-const SAVE_RE=/청약|적금|저축|예금|투자|연금/;
+const SAVE_RE=/청약|적금|저축|예금|투자|연금|공제/;
 function norm(c){c=Object.assign(structuredClone(DEF),c||{});c.budgets=c.budgets||{};(c.cats||[]).forEach(k=>{if(k.kind==='out'&&k.save===undefined&&SAVE_RE.test(k.name||''))k.save=true});return c}
 let cfgTimer=null,cfgChain=Promise.resolve();
 /* ---------- undo history ---------- */
@@ -369,7 +369,7 @@ function balances(before){
   const b={};S.cfg.accounts.forEach(a=>b[a.id]=+a.init||0);
   for(const t of S.tx){
     if(before&&pd(t.date)>=before)continue;
-    if(t.type==='out'){b[t.acc]=(b[t.acc]||0)-t.amt;if(isSave(t)){const k=(cat(t.cat)||{}).saveAcc;const to=k&&acc(k)?k:'__save';b[to]=(b[to]||0)+t.amt}}
+    if(t.type==='out'){b[t.acc]=(b[t.acc]||0)-t.amt;if(isSave(t)){const k=(t.saveTo&&acc(t.saveTo))?t.saveTo:(cat(t.cat)||{}).saveAcc;const to=k&&acc(k)?k:'__save';b[to]=(b[to]||0)+t.amt}}
     else if(t.type==='in')b[t.acc]=(b[t.acc]||0)+t.amt;
     else{b[t.acc]=(b[t.acc]||0)-t.amt;b[t.to]=(b[t.to]||0)+t.amt}
   }
@@ -442,7 +442,7 @@ async function autoSalary(){
         if(ml&&ml.on&&ml.from&&ym>=ml.from&&S.tx.some(t=>t.id===id)&&!other&&date<=td){
           const mc=milCat();
           for(const [i,v] of (ml.saves||[]).entries()){const sid=`msv-${ym}-${i}`;
-            if(v.amt>0&&!S.tx.some(t=>t.id===sid)&&!(ml.skip||[]).includes(sid))await putTx({id:sid,type:'out',amt:v.amt,cat:mc,acc:sl.acc||(S.cfg.accounts[0]||{}).id,date,memo:v.name||'군적금',need:true,auto:1,ts:Date.now()})}
+            if(v.amt>0&&!S.tx.some(t=>t.id===sid)&&!(ml.skip||[]).includes(sid))await putTx({id:sid,type:'out',amt:v.amt,cat:mc,...(v.acc?{saveTo:v.acc}:{}),acc:sl.acc||(S.cfg.accounts[0]||{}).id,date,memo:v.name||'군적금',need:true,auto:1,ts:Date.now()})}
         }
       }
       m++;if(m>11){m=0;y++}
@@ -646,11 +646,11 @@ function milCard(){
     <label for="salacc2" style="margin-top:12px">월급 받는 통장</label><select id="salacc2">${S.cfg.accounts.map(x=>`<option value="${esc(x.id)}"${(S.cfg.salary||{}).acc===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
     <div class="row" style="gap:8px;margin-top:8px"><input id="newacc" placeholder="목록에 없으면 이름 적고 추가 (예: 하나 나라사랑)" aria-label="새 통장 이름"><button class="sm" id="newaccgo" style="flex:none">통장 추가</button></div>
     <label style="margin-top:12px">월급에서 바로 빠지는 군적금</label>
-    ${(ml.saves||[]).map((v,i)=>`<div class="row" style="gap:8px;margin-bottom:8px"><input data-ms="name" data-i="${i}" value="${esc(v.name||'')}" aria-label="적금 이름" placeholder="예: 국민 군적금" style="flex:3"><input data-ms="amt" data-i="${i}" inputmode="numeric" value="${(+v.amt||0).toLocaleString('ko-KR')}" aria-label="한 달 넣는 금액" style="flex:2"><button class="sm danger" data-msrm="${i}" aria-label="적금 지우기" style="flex:none">✕</button></div>`).join('')}
+    ${(ml.saves||[]).map((v,i)=>`<div class="row" style="gap:8px;margin-bottom:8px"><input data-ms="name" data-i="${i}" value="${esc(v.name||'')}" aria-label="적금 이름" placeholder="예: 국민 군적금" style="flex:3"><input data-ms="amt" data-i="${i}" inputmode="numeric" value="${(+v.amt||0).toLocaleString('ko-KR')}" aria-label="한 달 넣는 금액" style="flex:2"><button class="sm danger" data-msrm="${i}" aria-label="적금 지우기" style="flex:none">✕</button></div><select data-ms="acc" data-i="${i}" aria-label="모이는 통장" style="margin:-2px 0 12px;min-height:40px;font-size:14px"><option value="">모이는 통장: 고르기</option>${S.cfg.accounts.map(a=>`<option value="${esc(a.id)}"${v.acc===a.id?' selected':''}>모이는 통장: ${esc(a.name)}</option>`).join('')}</select>`).join('')}
     <button class="sm" id="msadd">+ 군적금 추가</button>
     <div class="milsum"><div><span>월급</span><b>${won(pay)}</b></div><div><span>군적금</span><b>− ${won(sv)}</b></div><div class="tot"><span>${a?esc(a.name)+'에 ':''}들어오는 돈</span><b>${won(pay-sv)}</b></div></div>
     ${fillBox()}
-    <p class="note">매달 ${(S.cfg.salary||{}).day||10}일에 월급 ${won(pay)}과 군적금 ${(ml.saves||[]).filter(v=>v.amt>0).length}건이 자동으로 기록돼요. 군적금은 '군적금' 저축 카테고리로 잡혀서 예산에는 들어가고, 순자산은 줄지 않아요. 날짜와 통장은 위 '월급 자동 기록'에서 바꿔요.</p></section>`;
+    <p class="note">매달 ${(S.cfg.salary||{}).day||10}일에 월급 ${won(pay)}과 군적금 ${(ml.saves||[]).filter(v=>v.amt>0).length}건이 자동으로 기록돼요. 군적금은 '군적금' 저축 카테고리로 잡혀서 예산에는 들어가고, 순자산은 줄지 않아요. 적금마다 '모이는 통장'을 고르면 그 통장 잔액으로 쌓여요. 날짜와 통장은 위 '월급 자동 기록'에서 바꿔요.</p></section>`;
 }
 let BAL={};
 function settings(){
@@ -726,7 +726,7 @@ $('#main').addEventListener('change',e=>{
   if(el.id==='milon'){const n=new Date(),ym=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;S.cfg.mil=Object.assign({rank:'상병',saves:[{name:'군적금',amt:0}]},S.cfg.mil||{},{on:el.checked});if(el.checked){S.cfg.mil.from=S.cfg.mil.from||ym;S.cfg.salary=Object.assign({day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:true,amt:rankPay(S.cfg.mil.rank)});S.cfg.salary.from=S.cfg.salary.from||ym}saveCfg();render();return}
   if(['milen','milfirst','milp1','milp2'].includes(el.id)&&el.value){const k={milen:'enlist',milfirst:'first',milp1:'p1',milp2:'p2'}[el.id];S.cfg.mil[k]=el.value;if(el.id==='milen'){delete S.cfg.mil.first;delete S.cfg.mil.p1;delete S.cfg.mil.p2;delete S.cfg.mil.p3}saveCfg();render();return}
   if(el.id==='milrank'){S.cfg.mil.rank=el.value;S.cfg.salary.amt=rankPay(el.value);const cur=S.tx.find(t=>t.id==='sal-'+ds(new Date()).slice(0,7)&&t.auto);if(cur)putTx(Object.assign({},cur,{amt:S.cfg.salary.amt}));saveCfg();render();return}
-  if(el.dataset.ms){const v=S.cfg.mil.saves[+el.dataset.i];if(el.dataset.ms==='name')v.name=el.value.trim();else v.amt=num(el.value);saveCfg();render();return}
+  if(el.dataset.ms){const i=+el.dataset.i,v=S.cfg.mil.saves[i];if(el.dataset.ms==='name')v.name=el.value.trim();else if(el.dataset.ms==='acc'){v.acc=el.value||undefined;if(!v.acc)delete v.acc;S.tx.filter(t=>t.auto&&t.id.startsWith('msv-')&&t.id.endsWith('-'+i)).forEach(t=>{const n=Object.assign({},t);if(v.acc)n.saveTo=v.acc;else delete n.saveTo;putTx(n)})}else v.amt=num(el.value);saveCfg();render();return}
   if(el.id==='salon'){const n=new Date();S.cfg.salary=Object.assign({amt:0,day:10,acc:(S.cfg.accounts[0]||{}).id},S.cfg.salary||{},{on:el.checked});if(el.checked&&!S.cfg.salary.from)S.cfg.salary.from=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;saveCfg();render();return}
   if(el.id==='salamt'){S.cfg.salary.amt=num(el.value);const cur=S.tx.find(t=>t.id==='sal-'+ds(new Date()).slice(0,7)&&t.auto&&!t.edited);if(cur&&S.cfg.salary.amt)putTx(Object.assign({},cur,{amt:S.cfg.salary.amt}));saveCfg();render();return}
   if(el.id==='salday'){S.cfg.salary.day=+el.value;saveCfg();render();return}
@@ -802,7 +802,7 @@ $('#form').onsubmit=e=>{
   e.preventDefault();
   const amt=num($('#famt').value);if(!amt){toast('금액을 넣어 주세요');$('#famt').focus();return}
   if(D.t==='move'&&$('#facc').value===$('#fto').value){toast('보내는 계좌와 받는 계좌가 같아요');return}
-  const t={id:D.edit?D.edit.id:uid(),type:D.t,amt,date:$('#fdate').value||ds(new Date()),memo:$('#fmemo').value.trim(),acc:$('#facc').value,ts:D.edit?D.edit.ts||Date.now():Date.now()};
+  const t={id:D.edit?D.edit.id:uid(),type:D.t,amt,date:$('#fdate').value||ds(new Date()),memo:$('#fmemo').value.trim(),acc:$('#facc').value,ts:D.edit?D.edit.ts||Date.now():Date.now()};if(D.edit&&D.edit.saveTo)t.saveTo=D.edit.saveTo;
   if(D.edit&&D.edit.imp)t.imp=D.edit.imp;
   if(D.t==='move')t.to=$('#fto').value;else t.cat=D.cat;
   if(D.t!=='move'&&$('#fself').checked)t.self=true;
