@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff0e6,#1f1712);--card:light-dark(#ffffff,#2b211b);--ink:light-dark(#3a2418,#f6ebe3);--mute:light-dark(#8a6f60,#bba595);--line:light-dark(#f6e2d6,#3d2f27);--teal:light-dark(#e06c35,#f08a55);--good:light-dark(#2f9a64,#5cc98f);--claret:light-dark(#e5383b,#ff6b6e);--amber:light-dark(#d99a1e,#f2b84b);--full:light-dark(#f07a1a,#ff9a4a);--soft:light-dark(#fff3ea,#3a2c24);--sh:0 10px 28px light-dark(rgba(214,120,72,.16),rgba(0,0,0,.35));--shs:0 4px 12px light-dark(rgba(214,120,72,.18),rgba(0,0,0,.3))}
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f6,#111418);--card:light-dark(#ffffff,#1c2026);--ink:light-dark(#191f28,#eef1f4);--mute:light-dark(#6b7684,#9aa4b2);--line:light-dark(#e5e8eb,#2c323a);--teal:light-dark(#3182f6,#4c8dff);--good:light-dark(#2f9a64,#5cc98f);--claret:light-dark(#e5383b,#ff6b6e);--amber:light-dark(#d99a1e,#f2b84b);--full:light-dark(#f07a1a,#ff9a4a);--soft:light-dark(#f2f4f6,#262b33);--sh:0 10px 28px light-dark(rgba(25,31,40,.08),rgba(0,0,0,.35));--shs:0 4px 12px light-dark(rgba(25,31,40,.08),rgba(0,0,0,.3))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -138,22 +138,22 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 h1,h2,.hero .big,.stats b,.amt,.dt,.tx .a,.day,.fab,button.pri,.bigd div[style*="22px"]{font-family:"Jua","Noto Sans KR",sans-serif;font-weight:400!important}
 h1{font-size:clamp(28px,5vw,38px)}h2{font-size:19px}
 .card{border:0;border-radius:24px;box-shadow:var(--sh)}
-.hero{background:linear-gradient(160deg,light-dark(#ee8350,#f08a55),light-dark(#d95f28,#c24e1c));box-shadow:0 14px 30px light-dark(rgba(217,95,40,.32),rgba(0,0,0,.4)),inset 0 2px 0 rgba(255,255,255,.25)}
+.hero{background:linear-gradient(160deg,light-dark(#4593fc,#3b7bff),light-dark(#1b64da,#2453c4));box-shadow:0 14px 30px light-dark(rgba(27,100,218,.32),rgba(0,0,0,.4)),inset 0 2px 0 rgba(255,255,255,.25)}
 .stats div{border-radius:16px}
 .stats b{white-space:nowrap;font-size:clamp(14px,3.6vw,22px)}
 .needc button{white-space:nowrap}
 button{border:0;border-radius:99px;background:var(--soft);box-shadow:var(--shs);color:var(--ink)}
-button.pri{background:linear-gradient(180deg,light-dark(#ec7a44,#f08a55),light-dark(#d9602a,#c9551f));color:#fff;box-shadow:0 10px 22px light-dark(rgba(217,95,40,.35),rgba(0,0,0,.4)),inset 0 2px 0 rgba(255,255,255,.25)}
+button.pri{background:linear-gradient(180deg,light-dark(#4593fc,#3b7bff),light-dark(#2272eb,#2453c4));color:#fff;box-shadow:0 10px 22px light-dark(rgba(27,100,218,.35),rgba(0,0,0,.4)),inset 0 2px 0 rgba(255,255,255,.25)}
 button.danger{color:var(--claret)}
-input,select{border:0;border-radius:16px;background:var(--soft);box-shadow:inset 0 2px 6px light-dark(rgba(214,120,72,.12),rgba(0,0,0,.3))}
+input,select{border:0;border-radius:16px;background:var(--soft);box-shadow:inset 0 2px 6px light-dark(rgba(25,31,40,.06),rgba(0,0,0,.3))}
 .chips button{background:var(--soft);min-height:44px;padding:0 18px;font-weight:700}
-.chips button[aria-pressed=true]{background:var(--teal);color:#fff;box-shadow:0 6px 14px light-dark(rgba(217,95,40,.35),rgba(0,0,0,.4))}
-.seg{border:0;border-radius:99px;background:var(--soft);padding:4px;box-shadow:inset 0 2px 6px light-dark(rgba(214,120,72,.12),rgba(0,0,0,.3))}
+.chips button[aria-pressed=true]{background:var(--teal);color:#fff;box-shadow:0 6px 14px light-dark(rgba(27,100,218,.35),rgba(0,0,0,.4))}
+.seg{border:0;border-radius:99px;background:var(--soft);padding:4px;box-shadow:inset 0 2px 6px light-dark(rgba(25,31,40,.06),rgba(0,0,0,.3))}
 .seg button{border-radius:99px;box-shadow:none}
 .seg button[aria-pressed=true]{background:var(--teal);color:#fff}
-nav.tabs{border:0;box-shadow:0 -6px 20px light-dark(rgba(214,120,72,.12),rgba(0,0,0,.35));border-radius:22px 22px 0 0}
+nav.tabs{border:0;box-shadow:0 -6px 20px light-dark(rgba(25,31,40,.06),rgba(0,0,0,.35));border-radius:22px 22px 0 0}
 nav.tabs a[aria-current]{box-shadow:none}
-.fab{box-shadow:0 12px 26px light-dark(rgba(217,95,40,.4),rgba(0,0,0,.5));font-size:19px}
+.fab{box-shadow:0 12px 26px light-dark(rgba(27,100,218,.4),rgba(0,0,0,.5));font-size:19px}
 .tx{border-bottom:0;background:var(--card);border-radius:18px;padding:12px 14px;margin:8px 0;box-shadow:var(--shs)}
 .ico{border-radius:14px}
 .day{border-bottom:0;margin:20px 4px 2px}
@@ -161,11 +161,11 @@ nav.tabs a[aria-current]{box-shadow:none}
 .tag{background:var(--soft)}.tag.w{background:light-dark(#ffe0dc,#4a2524);color:var(--claret)}
 .alert{border-radius:18px}
 dialog{border-radius:32px;padding:26px;width:min(960px,calc(100% - 20px));box-shadow:0 20px 60px rgba(0,0,0,.25)}
-dialog::backdrop{background:light-dark(rgba(90,50,30,.35),rgba(0,0,0,.6))}
+dialog::backdrop{background:light-dark(rgba(25,31,40,.4),rgba(0,0,0,.6))}
 .dwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
 @media(min-width:820px){.dwrap{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
 .dt{font-size:30px;margin:0;flex:1}
-.amtbox{background:var(--soft);border-radius:24px;padding:16px;text-align:center;margin-top:14px;box-shadow:inset 0 2px 8px light-dark(rgba(214,120,72,.14),rgba(0,0,0,.3))}
+.amtbox{background:var(--soft);border-radius:24px;padding:16px;text-align:center;margin-top:14px;box-shadow:inset 0 2px 8px light-dark(rgba(25,31,40,.07),rgba(0,0,0,.3))}
 .amtbox label{margin:0;color:var(--mute)}
 .amtbox .w{display:flex;align-items:center;justify-content:center;gap:8px}
 .amtbox .w span{font-family:"Jua",sans-serif;font-size:clamp(34px,8vw,52px);color:var(--ink)}
@@ -181,7 +181,7 @@ dialog::backdrop{background:light-dark(rgba(90,50,30,.35),rgba(0,0,0,.6))}
 .xbtn{min-height:44px;width:44px;padding:0;flex:none;font-size:20px}
 .today h3{font-family:"Jua",sans-serif;font-weight:400;font-size:22px;margin:4px 0 12px}
 .today .tx{cursor:pointer}
-.revc{background:light-dark(#fff7ec,#3a2c20)}
+.revc{background:light-dark(#eef4ff,#1d2635)}
 </style>
 </head>
 <body>
