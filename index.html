@@ -81,6 +81,8 @@ details.more{margin-top:12px}details.more>summary{cursor:pointer;color:var(--tea
 .fillbox{background:var(--soft);border-radius:18px;padding:12px 14px;margin-top:14px}.fillbox summary{font-weight:700;cursor:pointer}.fillbox summary small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.fg label{font-size:13px}
 .ftab{display:grid;gap:4px;margin-top:10px;background:var(--card);border-radius:14px;padding:10px 12px}.ftab div{display:flex;justify-content:space-between;font-size:14px}.ftab .has{color:var(--mute)}
+.fitbox{background:var(--soft);border-radius:18px;padding:12px 14px;margin-top:14px}
+.cat-row .sacc{grid-column:1/-1;order:9;min-height:40px;font-size:14px}
 .redt{color:#C62828!important;font-weight:800}
 .lvkey{display:flex;flex-wrap:wrap;gap:4px 12px}.lvkey span{white-space:nowrap}.lvkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .bud{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -367,7 +369,7 @@ function balances(before){
   const b={};S.cfg.accounts.forEach(a=>b[a.id]=+a.init||0);
   for(const t of S.tx){
     if(before&&pd(t.date)>=before)continue;
-    if(t.type==='out'){b[t.acc]=(b[t.acc]||0)-t.amt;if(isSave(t))b.__save=(b.__save||0)+t.amt}
+    if(t.type==='out'){b[t.acc]=(b[t.acc]||0)-t.amt;if(isSave(t)){const k=(cat(t.cat)||{}).saveAcc;const to=k&&acc(k)?k:'__save';b[to]=(b[to]||0)+t.amt}}
     else if(t.type==='in')b[t.acc]=(b[t.acc]||0)+t.amt;
     else{b[t.acc]=(b[t.acc]||0)-t.amt;b[t.to]=(b[t.to]||0)+t.amt}
   }
@@ -650,6 +652,7 @@ function milCard(){
     ${fillBox()}
     <p class="note">매달 ${(S.cfg.salary||{}).day||10}일에 월급 ${won(pay)}과 군적금 ${(ml.saves||[]).filter(v=>v.amt>0).length}건이 자동으로 기록돼요. 군적금은 '군적금' 저축 카테고리로 잡혀서 예산에는 들어가고, 순자산은 줄지 않아요. 날짜와 통장은 위 '월급 자동 기록'에서 바꿔요.</p></section>`;
 }
+let BAL={};
 function settings(){
   const days=Array.from({length:31},(_,i)=>`<option value="${i+1}"${S.cfg.payday===i+1?' selected':''}>${i+1}일</option>`).join('');
   return `<div class="grid">
@@ -662,15 +665,17 @@ function settings(){
     <label for="startd">가계부 시작한 날</label><input type="date" id="startd" value="${esc(S.cfg.start||'')}"><p class="note">통계 그래프에 '가계부 시작' 선으로 표시돼요. 비워 두면 앱에 처음 기록을 넣은 날을 써요.</p>
   </section>
   ${milCard()}
-  <section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">기록을 시작할 때 각 통장에 있던 돈을 넣으면 순자산과 '몇 개월 버티나'가 맞게 나와요.</p>
-    ${S.cfg.accounts.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><input data-f="init" inputmode="numeric" value="${(+a.init||0).toLocaleString('ko-KR')}" aria-label="시작 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')}
-    <button id="adda">+ 계좌 추가</button></section>
+  ${(()=>{BAL=balances();return ''})()}<section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">왼쪽은 이름, 오른쪽은 기록을 시작할 때 있던 돈(시작 잔액)이에요. 잘 모르면 아래 '지금 잔액으로 맞추기'를 쓰세요.</p>
+    ${S.cfg.accounts.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><input data-f="init" inputmode="numeric" value="${(+a.init||0).toLocaleString('ko-KR')}" aria-label="시작 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div><p class="note" style="margin:-4px 0 10px 4px">지금 ${won(BAL[a.id]||0)}</p>`).join('')}
+    <button id="adda">+ 계좌 추가</button>
+    <div class="fitbox"><b>지금 잔액으로 맞추기</b><p class="note" style="margin:2px 0 8px">통장 앱에 보이는 지금 잔액을 넣으면, 지금까지의 기록을 빼고 시작 잔액을 알아서 계산해요.</p>
+    <div class="row" style="gap:8px"><select id="fitacc" style="flex:2">${S.cfg.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select><input id="fitamt" inputmode="numeric" placeholder="지금 잔액" style="flex:2"><button class="sm" id="fitgo" style="flex:none">맞추기</button></div></div></section>
   <section class="card"><h2>앱 버전</h2><p style="margin:0 0 10px">지금 버전 <b>${esc(verText(APP_VER))}</b></p><button data-reload style="width:100%">↻ 새로고침 (최신 버전 불러오기)</button><p class="note">기록은 계정에 저장돼 있어서 새로고침해도 그대로예요. 새 버전이 올라오면 앱을 다시 열 때 자동으로 바뀌어요.</p></section>
   <h2 style="margin:12px 4px 0">더 보기</h2>
   <details class="card" data-k="imp"${S.open.has('imp')?' open':''}><summary><span>거래내역 가져오기<small>은행·카드 엑셀/CSV 파일로 한 번에 넣기</small></span></summary><div style="margin-top:10px"><div id="imp"><p class="note">은행·카드 앱에서 내려받은 CSV나 엑셀 파일을 고르세요. 파일은 이 브라우저 안에서만 읽고, 날짜·금액·내용만 남겨요. 이름, 계좌번호, 잔액 같은 나머지 열은 저장하지 않고 버려요.</p>
     <input type="file" id="impf" accept=".csv,.xlsx,.xls,text/csv" aria-label="거래내역 파일">
     <div id="impw"></div></div></div></details>
-  <details class="card" data-k="cats"${S.open.has('cats')?' open':''}><summary><span>카테고리 관리<small>식비·쇼핑 같은 분류 이름 바꾸기, 추가, 삭제</small></span></summary><div style="margin-top:10px"><h2 style="font-size:15px">지출</h2><p class="note">고정: 매달 나가는 돈으로 표시 · 필요: 새 기록의 기본값 · 저축: 청약·적금처럼 모으는 돈. 예산에는 잡히고, 쓴 돈과 순자산에서는 빠지지 않아요</p>${S.cfg.cats.filter(c=>c.kind==='out').map(c=>`<div class="cat-row" data-cat="${esc(c.id)}"><input data-f="name" value="${esc(c.name)}" aria-label="카테고리 이름"><label><input type="checkbox" data-f="fixed"${c.fixed?' checked':''}>고정</label><label><input type="checkbox" data-f="need"${c.need!==false?' checked':''}>필요</label><label><input type="checkbox" data-f="save"${c.save?' checked':''}>저축</label><button class="sm danger" data-f="rm" aria-label="카테고리 지우기">✕</button></div>`).join('')}
+  <details class="card" data-k="cats"${S.open.has('cats')?' open':''}><summary><span>카테고리 관리<small>식비·쇼핑 같은 분류 이름 바꾸기, 추가, 삭제</small></span></summary><div style="margin-top:10px"><h2 style="font-size:15px">지출</h2><p class="note">고정: 매달 나가는 돈으로 표시 · 필요: 새 기록의 기본값 · 저축: 청약·적금처럼 모으는 돈. 예산에는 잡히고, 쓴 돈과 순자산에서는 빠지지 않아요</p>${S.cfg.cats.filter(c=>c.kind==='out').map(c=>`<div class="cat-row" data-cat="${esc(c.id)}"><input data-f="name" value="${esc(c.name)}" aria-label="카테고리 이름"><label><input type="checkbox" data-f="fixed"${c.fixed?' checked':''}>고정</label><label><input type="checkbox" data-f="need"${c.need!==false?' checked':''}>필요</label><label><input type="checkbox" data-f="save"${c.save?' checked':''}>저축</label>${c.save?`<select data-f="saveacc" class="sacc" aria-label="모이는 통장"><option value="">모이는 통장: 따로 없음</option>${S.cfg.accounts.map(a=>`<option value="${esc(a.id)}"${c.saveAcc===a.id?' selected':''}>모이는 통장: ${esc(a.name)}</option>`).join('')}</select>`:''}<button class="sm danger" data-f="rm" aria-label="카테고리 지우기">✕</button></div>`).join('')}
     <button data-addc="out">+ 지출 카테고리</button><h2 style="font-size:15px;margin-top:16px">수입</h2>${S.cfg.cats.filter(c=>c.kind==='in').map(c=>`<div class="set-row" data-cat="${esc(c.id)}"><input data-f="name" value="${esc(c.name)}" aria-label="카테고리 이름"><span></span><button class="sm danger" data-f="rm" aria-label="카테고리 지우기">✕</button></div>`).join('')}
     <button data-addc="in">+ 수입 카테고리</button></div></details>
   <details class="card" data-k="self"${S.open.has('self')?' open':''}><summary><span>내 통장끼리 이체 찾기<small>이미 넣은 기록에서 이체를 찾아 지출에서 빼기</small></span></summary><div style="margin-top:10px"><p class="note">이미 넣은 기록 중 내용에 아래 단어가 있는 지출·수입을 '내 통장 이체'로 바꿔요. 지우지는 않아요.</p>
@@ -732,7 +737,7 @@ $('#main').addEventListener('change',e=>{
   const ar=el.closest('[data-acc]');
   if(ar){const a=acc(ar.dataset.acc);if(el.dataset.f==='name')a.name=el.value.trim()||a.name;if(el.dataset.f==='init')a.init=num(el.value);saveCfg();return}
   const cr=el.closest('[data-cat]');
-  if(cr){const c=cat(cr.dataset.cat);if(el.dataset.f==='name')c.name=el.value.trim()||c.name;if(el.dataset.f==='fixed')c.fixed=el.checked;if(el.dataset.f==='need')c.need=el.checked;if(el.dataset.f==='save')c.save=el.checked;saveCfg();return}
+  if(cr){const c=cat(cr.dataset.cat);if(el.dataset.f==='name')c.name=el.value.trim()||c.name;if(el.dataset.f==='fixed')c.fixed=el.checked;if(el.dataset.f==='need')c.need=el.checked;if(el.dataset.f==='save'){c.save=el.checked;saveCfg();render();return}if(el.dataset.f==='saveacc')c.saveAcc=el.value||undefined;if(!c.saveAcc)delete c.saveAcc;saveCfg();return}
 });
 function setOff(o){S.off=o;const d=monthP(o).s;S.view=o===0?null:d.getFullYear()+'-'+pad(d.getMonth()+1);try{S.view?sessionStorage.setItem('gbview',S.view):sessionStorage.removeItem('gbview')}catch(e){}render()}
 try{S.view=sessionStorage.getItem('gbview');S.asc=localStorage.getItem('gbsort')==='asc'}catch(e){}
@@ -952,6 +957,8 @@ document.addEventListener('click',e=>{
     const todo=P.rows.filter(r=>!r.has);S.cfg.salary.fillFrom=P.first;saveCfg();
     todo.forEach(r=>{const [y,m]=r.ym.split('-').map(Number);putTx({id:'sal-'+r.ym,type:'in',amt:r.pay,cat:sc,acc:a,date:`${r.ym}-${String(Math.min(d,lastDay(y,m-1))).padStart(2,'0')}`,memo:`월급 (${r.r})`,auto:1,ts:Date.now()})});
     toast(todo.length+'달 월급을 기록했어요');return}
+  if(e.target.id==='fitgo'){const id=$('#fitacc').value,a=acc(id),v=num($('#fitamt').value||'');if(!a||!$('#fitamt').value.trim()){toast('지금 잔액을 적어 주세요');return}
+    const cur=balances()[id]||0;a.init=(+a.init||0)+(v-cur);saveCfg();render();toast(`${a.name} 지금 잔액을 ${won(v)}으로 맞췄어요`);return}
   if(e.target.id==='msadd'){S.cfg.mil.saves=[...(S.cfg.mil.saves||[]),{name:'',amt:0}];saveCfg();render();return}
   const r=e.target.closest('[data-msrm]');if(r){S.cfg.mil.saves.splice(+r.dataset.msrm,1);saveCfg();render()}
 });
