@@ -470,10 +470,12 @@ function render(){
   if(t==='stats')drawLine();
   if(t==='settings'&&IMP.rows)renderImp();
 }
+// 메모의 '95회차' 같은 회차 표시는 빼고 보여 줘요
+const cleanMemo=m=>(m||'').replace(/[\s,]*\d*\s*회차/g,'').replace(/^[\s,]+|[\s,]+$/g,'');
 function txRow(t){
   const sign=t.type==='out'?'-':t.type==='in'?'+':'';const sf=t.self&&t.type!=='move',mv=t.type==='move'||sf;
   const cn=t.type==='move'?'이체':sf?'내 통장 이체':catName(t.cat);
-  const title=t.type==='move'?`${accName(t.acc)} → ${accName(t.to)}`:(t.memo||cn);
+  const title=t.type==='move'?`${accName(t.acc)} → ${accName(t.to)}`:(cleanMemo(t.memo)||cn);
   const fx=fixedOf(t);
   const sub=[t.type==='move'?'':cn,t.type==='move'?'':accName(t.acc)].filter(Boolean).map(esc).join(' · ');
   const tags=(t.type==='out'&&!sf&&t.need===false?'<span class="tag w">불필요</span>':'')+(t.unsure&&!sf?'<span class="tag">잘 모르겠음</span>':'')+(isSave(t)?'<span class="tag sv">저축</span>':'')+(t.auto?'<span class="tag sv">자동</span>':'')+(fx?'<span class="tag">고정</span>':'');
