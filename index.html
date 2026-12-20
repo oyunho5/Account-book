@@ -397,7 +397,7 @@ const monthly=b=>b.per==='w'?b.amt*52/12:b.per==='y'?b.amt/12:b.amt;
 function budgetRows(){
   return Object.entries(S.cfg.budgets).filter(([id])=>cat(id)).map(([id,b])=>{
     const spent=spentIn(bPeriod(b.per),id);const pct=b.amt?spent/b.amt*100:0;
-    return {id,b,spent,pct,left:b.amt-spent,lv:lvOf(pct,b.amt,spent)}
+    return {id,b,spent,pct,left:b.amt-spent,lv:(cat(id)||{}).save?'save':lvOf(pct,b.amt,spent)}
   });
 }
 
