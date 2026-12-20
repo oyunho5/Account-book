@@ -237,6 +237,7 @@ dialog::backdrop{background:light-dark(rgba(90,50,30,.35),rgba(0,0,0,.6))}
     <div id="foutw" class="needc"><div class="q"><b>꼭 필요한 지출이었나요?</b><small id="fneedsub">잘 모르겠으면 일주일 뒤에 다시 물어볼게요</small></div><input type="hidden" id="fneed" value="1"><div class="row" id="fneedb" style="flex:none;gap:8px"></div></div>
     <details class="more" id="fmore"><summary>더 보기 (고정 지출, 내 통장끼리 이체)</summary>
     <label id="fselfw" style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:12px"><input type="checkbox" id="fself" style="width:22px;min-height:22px">내 통장끼리 옮긴 돈 (지출·수입에서 빼기)</label>
+    <div id="fseqw" hidden><label for="fseq">회차 번호</label><div class="row" style="gap:8px;align-items:center"><input id="fseq" inputmode="numeric" placeholder="예: 95" style="flex:1"><span class="note" style="flex:2;margin:0">이 기록을 이 회차로 두고, 같은 카테고리의 앞뒤 기록에 달마다 번호를 이어서 붙여요. 빈 달은 건너뛰어요.</span></div></div>
     <div id="ffixw" class="row">
       <div><label for="ffix">고정 지출</label><select id="ffix"><option value="">자동 판단</option><option value="1">고정 지출</option><option value="0">고정 아님</option></select></div>
     </div>
@@ -470,10 +471,16 @@ function render(){
   if(t==='stats')drawLine();
   if(t==='settings'&&IMP.rows)renderImp();
 }
+/* ---------- 회차 (저축 카테고리) ---------- */
+function seqInfo(t){const c=cat(t.cat);if(!c||!c.seq||t.type!=='out'||t.self)return null;const an=S.tx.find(x=>x.id===c.seq.id);if(!an)return null;
+  const L=S.tx.filter(x=>x.type==='out'&&!x.self&&x.cat===t.cat).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+  const ms=[...new Set(L.map(x=>x.date.slice(0,7)))],first=L.find(x=>x.date.slice(0,7)===t.date.slice(0,7));
+  if(first&&first.id!==t.id)return {extra:true};return {n:c.seq.n+ms.indexOf(t.date.slice(0,7))-ms.indexOf(an.date.slice(0,7))}}
+function seqMemo(t){const q=seqInfo(t);if(!q)return t.memo;const base=(t.memo||catName(t.cat)).replace(/[\s,]*(\d+\s*)?회차/g,'').replace(/[\s,]+$/,'')||catName(t.cat);return q.extra?(/추가/.test(base)?base:`${base}, 추가 납입`):`${base}, ${q.n}회차`}
 function txRow(t){
   const sign=t.type==='out'?'-':t.type==='in'?'+':'';const sf=t.self&&t.type!=='move',mv=t.type==='move'||sf;
   const cn=t.type==='move'?'이체':sf?'내 통장 이체':catName(t.cat);
-  const title=t.type==='move'?`${accName(t.acc)} → ${accName(t.to)}`:(t.memo||cn);
+  const title=t.type==='move'?`${accName(t.acc)} → ${accName(t.to)}`:(seqMemo(t)||cn);
   const fx=fixedOf(t);
   const sub=[t.type==='move'?'':cn,t.type==='move'?'':accName(t.acc)].filter(Boolean).map(esc).join(' · ');
   const tags=(t.type==='out'&&!sf&&t.need===false?'<span class="tag w">불필요</span>':'')+(t.unsure&&!sf?'<span class="tag">잘 모르겠음</span>':'')+(isSave(t)?'<span class="tag sv">저축</span>':'')+(t.auto?'<span class="tag sv">자동</span>':'')+(fx?'<span class="tag">고정</span>':'');
@@ -764,12 +771,13 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 /* ---------- dialog ---------- */
 const D={t:'out',cat:null,edit:null};
 const sameAs=t=>t.memo&&t.type!=='move'?S.tx.filter(o=>o.id!==t.id&&o.type!=='move'&&o.type===t.type&&o.amt===t.amt&&(o.memo||'')===t.memo):[];
+function fillSeq(){const c=cat(D.cat)||{},on=D.t==='out'&&!!c.save;$('#fseqw').hidden=!on;if(!on)return;const q=D.edit&&D.edit.cat===D.cat?seqInfo(D.edit):null;$('#fseq').value=q&&q.n?q.n:''}
 function fillSto(){const c=cat(D.cat)||{},on=D.t==='out'&&!!c.save;$('#fstow').hidden=!on;if(!on)return;const cur=D.sto!==undefined?D.sto:((D.edit&&D.edit.saveTo)||c.saveAcc||'');$('#fsto').innerHTML=`<option value="">카테고리 기본값${c.saveAcc&&acc(c.saveAcc)?' ('+esc(acc(c.saveAcc).name)+')':''}</option>`+S.cfg.accounts.map(a=>`<option value="${esc(a.id)}"${cur===a.id&&cur!==c.saveAcc?' selected':''}>${esc(a.name)}</option>`).join('')}
 function fillDlg(){
   document.querySelectorAll('#tseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===D.t));
   const cats=S.cfg.cats.filter(c=>c.kind===(D.t==='in'?'in':'out'));
   if(!cats.some(c=>c.id===D.cat))D.cat=cats[0]&&cats[0].id;
-  setTimeout(fillSto,0);
+  setTimeout(()=>{fillSto();fillSeq()},0);
   $('#fcats').innerHTML=cats.map(c=>`<button type="button" data-c="${esc(c.id)}" aria-pressed="${c.id===D.cat}">${esc(c.name)}</button>`).join('');
   $('#fcatw').hidden=D.t==='move';$('#ftow').hidden=D.t!=='move';$('#fselfw').hidden=D.t==='move';$('#foutw').hidden=D.t!=='out'||$('#fself').checked;$('#ffixw').hidden=D.t!=='out'||$('#fself').checked;if(D.t==='move')$('#fmore').open=true;$('#fcatw').hidden=D.t==='move'||$('#fself').checked;
   $('#facclab').textContent=D.t==='move'?'보내는 계좌':D.t==='in'?'들어온 계좌':'나간 계좌';
@@ -826,6 +834,7 @@ $('#form').onsubmit=e=>{
   if(D.t!=='move'&&$('#fself').checked)t.self=true;
   if(D.t==='out'){const nv=$('#fneed').value;if(nv==='u'){t.unsure=true}else t.need=nv==='1';const f=$('#ffix').value;if(f)t.fixed=f==='1'}
   grp(D.edit?'기록 수정':'기록 추가');
+  if(!$('#fseqw').hidden){const v=num($('#fseq').value),c=cat(t.cat);const q=D.edit?seqInfo(D.edit):null;if($('#fseq').value.trim()&&c&&(!q||q.n!==v)){c.seq={id:t.id,n:v};saveCfg()}}
   const others=D.edit&&!$('#fsamew').hidden&&$('#fsame').checked&&D.t!=='move'?sameAs(D.edit):[];
   $('#dlg').close();putTx(t);
   if(others.length){(async()=>{for(const o of others){const n=Object.assign({},o,{type:t.type,cat:t.cat});delete n.self;delete n.need;delete n.unsure;delete n.fixed;delete n.saveTo;if(t.saveTo)n.saveTo=t.saveTo;if(t.self)n.self=true;if(t.unsure)n.unsure=true;if(t.need!=null)n.need=t.need;if(t.fixed!=null)n.fixed=t.fixed;await putTx(n)}toast(`같은 내용 ${others.length}건도 바꿨어요`)})()}
