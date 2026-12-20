@@ -83,6 +83,10 @@ details.more{margin-top:12px}details.more>summary{cursor:pointer;color:var(--tea
 .ftab{display:grid;gap:4px;margin-top:10px;background:var(--card);border-radius:14px;padding:10px 12px}.ftab div{display:flex;justify-content:space-between;font-size:14px}.ftab .has{color:var(--mute)}
 .fitbox{background:var(--soft);border-radius:18px;padding:12px 14px;margin-top:14px}
 .cat-row .sacc{grid-column:1/-1;order:9;min-height:40px;font-size:14px}
+.set-row{grid-template-columns:minmax(0,1fr) 84px 130px 44px}
+@media(max-width:480px){.set-row{grid-template-columns:minmax(0,1fr) 120px 44px}.set-row>input[data-f=name]{grid-column:1/-1}}
+.stats.asset div{background:var(--soft)}
+.agh{display:flex;justify-content:space-between;font-size:15px;margin:14px 0 8px;padding-bottom:6px;border-bottom:1px dashed var(--line)}.agh b{color:var(--teal)}
 .redt{color:#C62828!important;font-weight:800}
 .lvkey{display:flex;flex-wrap:wrap;gap:4px 12px}.lvkey span{white-space:nowrap}.lvkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .bud{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -530,6 +534,7 @@ function home(){
       <div><span>지금 돈으로</span><b>${run===null?'기록 필요':nw<=0?'잔액 입력 필요':run>=120?'10년 이상':'약 '+(Math.round(run*10)/10)+'개월'}</b></div>
     </div>
   </section>
+  ${assetCard()}
   ${reviewCard()}
   ${homeBudget()}
   <div class="grid two">
@@ -653,6 +658,11 @@ function milCard(){
     <p class="note">매달 ${(S.cfg.salary||{}).day||10}일에 월급 ${won(pay)}과 군적금 ${(ml.saves||[]).filter(v=>v.amt>0).length}건이 자동으로 기록돼요. 군적금은 '군적금' 저축 카테고리로 잡혀서 예산에는 들어가고, 순자산은 줄지 않아요. 적금마다 '모이는 통장'을 고르면 그 통장 잔액으로 쌓여요. 날짜와 통장은 위 '월급 자동 기록'에서 바꿔요.</p></section>`;
 }
 let BAL={};
+const AKIND=[['cash','입출금 통장'],['save','저축 통장'],['invest','투자 통장']];
+const akind=a=>a.kind||(/적금|청약|공제|저축|예금/.test(a.name)?'save':/펀드|투자|증권|주식|ETF|CMA|연금/i.test(a.name)?'invest':'cash');
+function assetCard(){const b=balances(),tot={cash:0,save:0,invest:0};S.cfg.accounts.forEach(a=>tot[akind(a)]+=(b[a.id]||0));tot.save+=(b.__save||0);
+  return `<section class="card"><div class="row" style="align-items:center"><h2 style="margin:0">내 자산</h2><b style="flex:none;font-size:18px">${won(tot.cash+tot.save+tot.invest)}</b></div>
+  <div class="stats asset" style="margin-top:12px">${AKIND.map(([k,n])=>`<div><span>${n.replace(' 통장','')}</span><b>${man(tot[k])}</b></div>`).join('')}</div></section>`}
 function settings(){
   const days=Array.from({length:31},(_,i)=>`<option value="${i+1}"${S.cfg.payday===i+1?' selected':''}>${i+1}일</option>`).join('');
   return `<div class="grid">
@@ -666,7 +676,7 @@ function settings(){
   </section>
   ${milCard()}
   ${(()=>{BAL=balances();return ''})()}<section class="card"><h2>내 통장과 지금 잔액</h2><p class="note">왼쪽은 통장 이름, 오른쪽은 <b>지금 잔액</b>이에요. 통장 앱에 보이는 금액을 그대로 넣으면 순자산이 맞게 나와요. 앞으로 기록하면 이 금액이 알아서 바뀌어요.</p>
-    ${S.cfg.accounts.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><input data-f="now" inputmode="numeric" value="${(BAL[a.id]||0).toLocaleString('ko-KR')}" aria-label="지금 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')}
+    ${AKIND.map(([k,n])=>{const L=S.cfg.accounts.filter(a=>akind(a)===k);if(!L.length)return '';const sum=L.reduce((x,a)=>x+(BAL[a.id]||0),0)+(k==='save'?(BAL.__save||0):0);return `<h3 class="agh"><span>${n}</span><b>${won(sum)}</b></h3>`+L.map(a=>`<div class="set-row" data-acc="${esc(a.id)}"><input data-f="name" value="${esc(a.name)}" aria-label="계좌 이름"><select data-f="kind" aria-label="통장 종류">${AKIND.map(([k,n])=>`<option value="${k}"${akind(a)===k?' selected':''}>${n.replace(' 통장','')}</option>`).join('')}</select><input data-f="now" inputmode="numeric" value="${(BAL[a.id]||0).toLocaleString('ko-KR')}" aria-label="지금 잔액"><button class="sm danger" data-f="rm" aria-label="계좌 지우기">✕</button></div>`).join('')}).join('')}
     <button id="adda">+ 계좌 추가</button>
 ${BAL.__save>0?`<p class="note" style="margin-top:10px">모이는 통장을 정하지 않은 저축 <b>${won(BAL.__save)}</b>도 순자산에 들어 있어요. 카테고리 관리에서 저축 카테고리의 모이는 통장을 고르면 그 통장으로 옮겨져요.</p>`:''}</section>
   <section class="card"><h2>앱 버전</h2><p style="margin:0 0 10px">지금 버전 <b>${esc(verText(APP_VER))}</b></p><button data-reload style="width:100%">↻ 새로고침 (최신 버전 불러오기)</button><p class="note">기록은 계정에 저장돼 있어서 새로고침해도 그대로예요. 새 버전이 올라오면 앱을 다시 열 때 자동으로 바뀌어요.</p></section>
@@ -734,7 +744,7 @@ $('#main').addEventListener('change',e=>{
   const bud=el.closest('.bud');
   if(bud){const B=S.cfg.budgets[bud.dataset.cat];if(el.dataset.act==='per')B.per=el.value;if(el.dataset.act==='amt')B.amt=num(el.value);saveCfg();dirty=true;return}
   const ar=el.closest('[data-acc]');
-  if(ar){const a=acc(ar.dataset.acc);if(el.dataset.f==='name')a.name=el.value.trim()||a.name;if(el.dataset.f==='init')a.init=num(el.value);if(el.dataset.f==='now'){const cur=balances()[a.id]||0;const v=(String(el.value).trim().startsWith('-')?-1:1)*num(el.value);a.init=(+a.init||0)+(v-cur)}saveCfg();return}
+  if(ar){const a=acc(ar.dataset.acc);if(el.dataset.f==='name')a.name=el.value.trim()||a.name;if(el.dataset.f==='init')a.init=num(el.value);if(el.dataset.f==='kind'){a.kind=el.value;saveCfg();render();return}if(el.dataset.f==='now'){const cur=balances()[a.id]||0;const v=(String(el.value).trim().startsWith('-')?-1:1)*num(el.value);a.init=(+a.init||0)+(v-cur)}saveCfg();return}
   const cr=el.closest('[data-cat]');
   if(cr){const c=cat(cr.dataset.cat);if(el.dataset.f==='name')c.name=el.value.trim()||c.name;if(el.dataset.f==='fixed')c.fixed=el.checked;if(el.dataset.f==='need')c.need=el.checked;if(el.dataset.f==='save'){c.save=el.checked;saveCfg();render();return}if(el.dataset.f==='saveacc')c.saveAcc=el.value||undefined;if(!c.saveAcc)delete c.saveAcc;saveCfg();return}
 });
