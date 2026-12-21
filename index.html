@@ -972,7 +972,7 @@ document.addEventListener('click',e=>{
 },true);
 
 /* ---------- auto update ---------- */
-const APP_VER='202612201639';
+const APP_VER='202612212219';
 async function checkVer(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==APP_VER){if(document.querySelector('dialog[open]')||(document.activeElement&&document.activeElement.matches('input,select'))){toast('새 버전이 있어요. 새로고침해 주세요.');return}location.replace(location.pathname+'?v='+j.v+location.hash)}}catch(e){}}
 $('#undo').onclick=()=>undo();
 document.addEventListener('click',e=>{const k=e.target.closest('[data-ak]');if(k){S.ak=S.ak===k.dataset.ak?null:k.dataset.ak;render()}});
