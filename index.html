@@ -133,6 +133,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .cat-row input[type=checkbox]{width:20px;min-height:20px;flex:none}
 @media(max-width:480px){.cat-row{grid-template-columns:auto auto auto 1fr 44px}.cat-row>input[data-f=name]{grid-column:1/-1}.cat-row>button{grid-column:-2}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+.riph{overflow:hidden}.rip{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.22;transform:scale(0);animation:rip .55s ease-out forwards}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+@media(prefers-reduced-motion:no-preference){button,nav.tabs a,.tx,summary{transition:transform .12s}button:active:not(:disabled),nav.tabs a:active,.tx:active,details.card>summary:active{transform:scale(.97)}}
+main{touch-action:pan-y pinch-zoom}
 
 /* ---- clay ---- */
 h1,h2,.hero .big,.stats b,.amt,.dt,.tx .a,.day,.fab,button.pri,.bigd div[style*="22px"]{font-family:"Jua","Noto Sans KR",sans-serif;font-weight:400!important}
@@ -766,7 +770,26 @@ $('#next').onclick=()=>setOff(S.off+1);
 $('#calb').onclick=()=>{const i=$('#cald');i.value=ds(monthP(S.off).s);try{i.showPicker()}catch(e){i.style.pointerEvents='auto';i.style.opacity='1';i.focus()}};
 $('#cald').onchange=e=>{const v=e.target.value;e.target.style.pointerEvents='none';e.target.style.opacity='0';if(!v)return;
   const p=periodOf(pd(v)),c=monthP(0);setOff((p.s.getFullYear()-c.s.getFullYear())*12+(p.s.getMonth()-c.s.getMonth()))};
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+/* ---------- 움직임: 누른 자리 물결, 옆으로 밀어 탭 넘기기 ---------- */
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const SW=['home','list','stats','settings'],swi=t=>Math.max(0,SW.indexOf(t==='budget'?'home':t));
+let prevTab=tab(),swDir=0;
+addEventListener('hashchange',()=>{const t=tab(),d=swDir||Math.sign(swi(t)-swi(prevTab));swDir=0;prevTab=t;render();scrollTo(0,0);
+  if(d&&!RM.matches){const m=$('#main');m.style.transition='';m.style.transform='';m.style.opacity='';m.animate([{transform:`translateX(${d*48}px)`,opacity:0},{transform:'none',opacity:1}],{duration:230,easing:'cubic-bezier(.2,.8,.2,1)'})}});
+document.addEventListener('pointerdown',e=>{if(RM.matches||e.button>0)return;const el=e.target.closest('button,nav.tabs a,.tx,[data-ak]');if(!el||el.disabled)return;
+  const r=el.getBoundingClientRect(),z=Math.max(r.width,r.height)*2.2;if(getComputedStyle(el).position==='static')el.style.position='relative';el.classList.add('riph');
+  const sp=document.createElement('span');sp.className='rip';sp.style.cssText=`width:${z}px;height:${z}px;left:${e.clientX-r.left-z/2}px;top:${e.clientY-r.top-z/2}px`;el.appendChild(sp);setTimeout(()=>sp.remove(),600)},{passive:true});
+(()=>{const m=$('#main');let x0=0,y0=0,t0=0,on=0,dx=0;
+  const scrollX=el=>{for(;el&&el!==m;el=el.parentElement){if(el.scrollWidth>el.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(el).overflowX))return true}return false};
+  m.addEventListener('touchstart',e=>{on=0;dx=0;if(e.touches.length!==1||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea')||scrollX(e.target)){on=-1;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
+  m.addEventListener('touchmove',e=>{if(on<0)return;const x=e.touches[0].clientX-x0,y=e.touches[0].clientY-y0;
+    if(!on){if(Math.abs(x)>12&&Math.abs(x)>Math.abs(y)*1.5)on=1;else if(Math.abs(y)>12){on=-1;return}else return}
+    const i=swi(tab()),edge=(x>0&&i===0)||(x<0&&i===SW.length-1);dx=edge?x*.25:x;m.style.transition='none';m.style.transform=`translateX(${dx}px)`;m.style.opacity=String(1-Math.min(Math.abs(dx)/innerWidth,1)*.5)},{passive:true});
+  const end=()=>{if(on!==1){on=0;return}on=0;const i=swi(tab()),d=dx<0?1:-1,j=i+d,fast=Math.abs(dx)/(Date.now()-t0)>.5;
+    if(j>=0&&j<SW.length&&(Math.abs(dx)>innerWidth*.25||(fast&&Math.abs(dx)>40))){m.style.transition='transform .16s ease-in,opacity .16s';m.style.transform=`translateX(${-d*innerWidth*.6}px)`;m.style.opacity='0';
+      setTimeout(()=>{swDir=d;location.hash=SW[j]},150)}
+    else{m.style.transition='transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s';m.style.transform='';m.style.opacity=''}};
+  m.addEventListener('touchend',end);m.addEventListener('touchcancel',end)})();
 
 /* ---------- dialog ---------- */
 const D={t:'out',cat:null,edit:null};
